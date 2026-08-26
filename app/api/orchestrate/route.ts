@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { PUBLIC_BUSINESSES } from "@/lib/businesses";
+import { DEMO_CALLS } from "@/lib/demo-data";
+import { storeTurnAudio } from "@/lib/call-store";
 import { Quote as QuoteSchema, type Quote } from "@/lib/quote-schema";
 import type { TranscriptTurn } from "@/lib/clarify";
 
@@ -75,6 +77,73 @@ async function forwardAgentEvents(
   }
 }
 
+function replayDemo(callId: string) {
+  const demoCalls = Object.values(DEMO_CALLS);
+  const stream = new ReadableStream({
+    start(controller) {
+      const emit = (event: StatusEvent) => controller.enqueue(toSse(event));
+
+      void (async () => {
+        demoCalls.forEach((call) =>
+          emit({
+            type: "queued",
+            businessId: call.businessId,
+            providerName: call.providerName,
+          })
+        );
+
+        await Promise.all(
+          demoCalls.map(async (call, callIndex) => {
+            await delay(callIndex * 1_500);
+            emit({ type: "calling", businessId: call.businessId });
+
+            for (const recordedTurn of call.transcript) {
+              if (recordedTurn.audioBase64) {
+                storeTurnAudio(
+                  callId,
+                  call.businessId,
+                  recordedTurn.turnIndex,
+                  Buffer.from(recordedTurn.audioBase64, "base64"),
+                  "audio/mp4"
+                );
+              }
+              const turn = {
+                speaker: recordedTurn.speaker,
+                text: recordedTurn.text,
+                turnIndex: recordedTurn.turnIndex,
+                hasAudio: recordedTurn.hasAudio,
+              };
+              emit({ type: "turn", businessId: call.businessId, turn });
+              await delay(recordedTurn.speaker === "agent" ? 380 : 700);
+            }
+
+            emit({ type: "done", businessId: call.businessId, quote: call.quote });
+          })
+        );
+        controller.close();
+      })().catch((error) => {
+        controller.enqueue(
+          toSse({
+            type: "error",
+            businessId: "demo",
+            message: error instanceof Error ? error.message : "Demo replay failed.",
+          })
+        );
+        controller.close();
+      });
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Quotient-Demo-Mode": "1",
+    },
+  });
+}
+
 export async function POST(request: Request) {
   try {
     const {
@@ -83,6 +152,11 @@ export async function POST(request: Request) {
       callId = crypto.randomUUID(),
       liveAudioBusinessId,
     } = RequestSchema.parse(await request.json());
+
+    if (process.env.DEMO_MODE === "1") {
+      return replayDemo(callId);
+    }
+
     const selected = [...new Set(businessIds)]
       .map((id) => PUBLIC_BUSINESSES.find((business) => business.id === id))
       .filter((business): business is (typeof PUBLIC_BUSINESSES)[number] => Boolean(business));

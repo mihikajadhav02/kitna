@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { computeAllIn, emptyQuote, Quote } from "@/lib/quote-schema";
+import {
+  fieldAskedByQuestion,
+  type InclusionField,
+} from "@/lib/clarify";
 
 const TranscriptTurnSchema = z.object({
   speaker: z.enum(["agent", "business"]),
@@ -34,7 +38,13 @@ const ExtractedFieldsSchema = Quote.pick({
   unansweredQuestions: true,
 });
 
-type InclusionKey = "homeCollection" | "reportDelivery" | "consumables" | "gst";
+/**
+ * Same four fields the agent probes. The question-to-field matcher lives in
+ * lib/clarify.ts and is imported rather than re-implemented: the agent now
+ * phrases each question freely, so if the two sides disagreed about what a
+ * question was asking, the answer would be filed against the wrong inclusion.
+ */
+type InclusionKey = InclusionField;
 
 function inclusionForLabel(label: string): InclusionKey | null {
   if (/\bgst\b/i.test(label)) return "gst";
@@ -57,15 +67,6 @@ function serviceIsIncluded(text: string, field: InclusionKey) {
     "(?:" + service + ").{0,50}(?:included|free|no charge)|(?:included|free|no charge).{0,50}(?:" + service + ")",
     "i"
   ).test(text);
-}
-
-function fieldAskedByQuestion(text: string): InclusionKey | null {
-  if (!text.includes("?")) return null;
-  if (/\bgst\b/i.test(text)) return "gst";
-  if (/home.*collection|collection.*home/i.test(text)) return "homeCollection";
-  if (/report|courier/i.test(text)) return "reportDelivery";
-  if (/consumable|registration|handling/i.test(text)) return "consumables";
-  return null;
 }
 
 function servicePattern(field: InclusionKey) {

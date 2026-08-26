@@ -36,6 +36,7 @@ type StreamEvent =
   | { type: "error"; businessId: string; message: string };
 
 const DEFAULT_IDS = ["sanjeevani", "healthfirst", "citycare"];
+const DEMO_IDS = ["healthfirst", "apex", "citycare"];
 
 function sourceFor(quote: Quote, fields: string[]) {
   return quote.sourceQuotes.find((source) =>
@@ -71,6 +72,7 @@ export default function CallPage() {
     ids: DEFAULT_IDS,
     request: "",
   });
+  const [demoMode, setDemoMode] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -88,10 +90,10 @@ export default function CallPage() {
 
   const providers = useMemo(
     () =>
-      config.ids
+      (demoMode ? DEMO_IDS : config.ids)
         .map((id) => PUBLIC_BUSINESSES.find((business) => business.id === id))
         .filter((business): business is (typeof PUBLIC_BUSINESSES)[number] => Boolean(business)),
-    [config.ids]
+    [config.ids, demoMode]
   );
   const [callStates, setCallStates] = useState<Record<string, CallState>>({});
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
@@ -110,13 +112,58 @@ export default function CallPage() {
   const liveAudioRef = useRef(liveAudioBusinessId);
   const mutedRef = useRef(muted);
 
+  /**
+   * Lines for the provider you are listening to, held back until their audio
+   * is audible. Kept in a ref rather than state: a held line renders nothing,
+   * so buffering must not cost a re-render.
+   */
+  const bufferedRef = useRef<Record<string, Turn[]>>({});
+  /** Cleared the moment audio proves unusable, which drops us back to streaming. */
+  const audioGateRef = useRef(true);
+
+  const revealBuffered = useCallback(
+    (businessId: string, throughTurnIndex: number | null) => {
+      const pending = bufferedRef.current[businessId] ?? [];
+      if (pending.length === 0) return;
+      const ready =
+        throughTurnIndex === null
+          ? pending
+          : pending.filter((turn) => turn.turnIndex <= throughTurnIndex);
+      if (ready.length === 0) return;
+
+      bufferedRef.current[businessId] =
+        throughTurnIndex === null
+          ? []
+          : pending.filter((turn) => turn.turnIndex > throughTurnIndex);
+      setCallStates((current) => {
+        const state = current[businessId] ?? { status: "calling" as const, transcript: [] };
+        return {
+          ...current,
+          [businessId]: { ...state, transcript: [...state.transcript, ...ready] },
+        };
+      });
+    },
+    []
+  );
+
+  /** Muted, blocked by autoplay policy, or a missing file: show everything now. */
+  const abandonAudioGate = useCallback(
+    (businessId: string) => {
+      if (businessId !== liveAudioRef.current) return;
+      audioGateRef.current = false;
+      revealBuffered(businessId, null);
+    },
+    [revealBuffered]
+  );
+
   useEffect(() => {
     liveAudioRef.current = liveAudioBusinessId;
   }, [liveAudioBusinessId]);
   useEffect(() => {
     mutedRef.current = muted;
     if (audioRef.current) audioRef.current.muted = muted;
-  }, [muted]);
+    if (muted) revealBuffered(liveAudioRef.current, null);
+  }, [muted, revealBuffered]);
 
   const playTurn = useCallback((businessId: string, turnIndex: number) => {
     audioRef.current?.pause();
@@ -126,10 +173,19 @@ export default function CallPage() {
     audioRef.current = audio;
     audio.muted = mutedRef.current;
     setPlaying({ businessId, turnIndex });
+    // "playing" fires when sound actually starts, which is the moment the line
+    // should appear — not when we asked for it and not when it finished loading.
+    audio.onplaying = () => revealBuffered(businessId, turnIndex);
     audio.onended = () => setPlaying(null);
-    audio.onerror = () => setPlaying(null);
-    void audio.play().catch(() => setPlaying(null));
-  }, [config.callId]);
+    audio.onerror = () => {
+      setPlaying(null);
+      abandonAudioGate(businessId);
+    };
+    void audio.play().catch(() => {
+      setPlaying(null);
+      abandonAudioGate(businessId);
+    });
+  }, [config.callId, revealBuffered, abandonAudioGate]);
 
   useEffect(() => {
     if (playing || autoQueue.length === 0) return;
@@ -137,6 +193,16 @@ export default function CallPage() {
     setAutoQueue(rest);
     playTurn(next.businessId, next.turnIndex);
   }, [autoQueue, playing, playTurn]);
+
+  // A finished call with no audio left to play must not leave lines held back
+  // — a trailing turn that carried no audio has nothing to reveal it.
+  useEffect(() => {
+    if (playing || autoQueue.length > 0) return;
+    const status = callStates[liveAudioBusinessId]?.status;
+    if (status === "done" || status === "error") {
+      revealBuffered(liveAudioBusinessId, null);
+    }
+  }, [playing, autoQueue, callStates, liveAudioBusinessId, revealBuffered]);
 
   useEffect(() => {
     if (config.callId === "local") return;
@@ -158,6 +224,9 @@ export default function CallPage() {
           }),
         });
         if (!response.ok || !response.body) throw new Error("Unable to start calls.");
+        if (response.headers.get("X-Quotient-Demo-Mode") === "1") {
+          setDemoMode(true);
+        }
 
         const reader = response.body.getReader();
         while (true) {
@@ -189,11 +258,25 @@ export default function CallPage() {
                 },
               }));
             } else if (event.type === "turn") {
+              const pending = bufferedRef.current[event.businessId] ?? [];
+              // Hold a line only when its own audio can release it, or when an
+              // earlier held line still has to appear first — otherwise a
+              // silent turn would jump the queue.
+              const holdForAudio =
+                event.businessId === liveAudioRef.current &&
+                !mutedRef.current &&
+                audioGateRef.current &&
+                (event.turn.hasAudio || pending.length > 0);
+              if (holdForAudio) {
+                bufferedRef.current[event.businessId] = [...pending, event.turn];
+              }
               setCallStates((current) => ({
                 ...current,
                 [event.businessId]: {
                   status: "calling",
-                  transcript: [...(current[event.businessId]?.transcript ?? []), event.turn],
+                  transcript: holdForAudio
+                    ? current[event.businessId]?.transcript ?? []
+                    : [...(current[event.businessId]?.transcript ?? []), event.turn],
                 },
               }));
               if (
@@ -264,6 +347,7 @@ export default function CallPage() {
     <main className="min-h-screen bg-[#0b0f14] px-6 py-8 text-zinc-100 sm:px-10">
       <div className="mx-auto max-w-7xl">
         <p className="font-mono text-sm tracking-[0.24em] text-cyan-400">QUOTIENT / LIVE CALL RUN</p>
+        {demoMode && <p className="mt-1 font-mono text-xs text-zinc-500">DEMO MODE</p>}
         <h1 className="mt-3 text-3xl font-semibold sm:text-5xl">Lab comparison</h1>
 
         <div className="mt-6 flex flex-wrap items-center gap-3 border border-zinc-800 bg-[#10161d] p-4">
@@ -275,6 +359,8 @@ export default function CallPage() {
                 audioRef.current?.pause();
                 setPlaying(null);
                 setAutoQueue([]);
+                revealBuffered(liveAudioRef.current, null);
+                audioGateRef.current = true;
                 setLiveAudioBusinessId(event.target.value);
               }}
               className="ml-3 border border-zinc-700 bg-[#0b0f14] px-3 py-2 text-zinc-100"
@@ -350,10 +436,20 @@ export default function CallPage() {
                   </div>
                 ) : (
                   <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
-                    {state.transcript.map((turn) => (
+                    {state.transcript.map((turn) => {
+                      const speaking =
+                        playing?.businessId === provider.id &&
+                        playing.turnIndex === turn.turnIndex;
+                      return (
                       <div key={turn.turnIndex} className={turn.speaker === "agent" ? "text-cyan-200" : "text-zinc-200"}>
                         <p className="font-mono text-xs uppercase text-zinc-500">
                           turn {turn.turnIndex} · {turn.speaker === "agent" ? "agent question" : "provider reply"}
+                          {speaking && (
+                            <span className="ml-2 text-cyan-400">
+                              <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400 align-middle" />
+                              speaking
+                            </span>
+                          )}
                         </p>
                         <div className="mt-1 flex gap-2">
                           {turn.hasAudio && (
@@ -372,7 +468,8 @@ export default function CallPage() {
                           <p className="text-sm leading-5">{turn.text}</p>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </article>
