@@ -105,3 +105,19 @@ describe("one question at a time", () => {
     expect((said.match(/\?/g) ?? []).length).toBe(1);
   });
 });
+
+describe("never hang up without the price", () => {
+  it("asks for the total once before ending a call that never heard one", async () => {
+    createTwilioCallSession("c7", "Price for a CBC and a lipid profile for one adult.");
+    await turn("c7");
+    const said: string[] = [];
+    for (let i = 0; i < 8; i += 1) {
+      const reply = await (await turn("c7", "Yes, that is included in the price.")).text();
+      said.push(reply);
+      if (reply.includes("<Hangup")) break;
+    }
+    const asked = said.filter((reply) => reply.includes("What would the total be?"));
+    expect(asked).toHaveLength(1);
+    expect(said.at(-1)).toContain("<Hangup");
+  });
+});

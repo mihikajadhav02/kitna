@@ -396,3 +396,67 @@ describe("eval run 2 misses, 15 Dec (no wrong numbers, but no number either)", (
     expect(allIn).toBe(1050);
   });
 });
+
+describe("eval run 3 misses, 15 Dec", () => {
+  it('Wellness: "the 700 rupees does include the report" is included, not a charge', () => {
+    const { quote, allIn } = run(
+      [
+        ["business", "The CBC plus lipid profile is 700 rupees."],
+        ["agent", "Does the 700 cover the report?"],
+        ["business", "Yes, G, the 700 rupees does include the report."],
+      ],
+      { basePrice: 700, inclusions: { homeCollection: true, gst: true, reportDelivery: null, consumables: true } }
+    );
+    expect(quote.inclusions.reportDelivery).toBe(true);
+    expect(allIn).toBe(700);
+  });
+
+  const medpoint: Line[] = [
+    ["business", "Hanji, is this for an adult or a child? Do you have a prescription?"],
+    ["agent", "It's for one adult. I don't have a prescription with me. What is the price without one?"],
+    ["business", "CBC and lipid profile together is 890. A self-request adds a 200 rupee consultation charge."],
+    ["agent", "Is GST included in that?"],
+    ["business", "GST is included in the quoted price."],
+    ["agent", "And the report?"],
+    ["business", "Yes, the report delivery is included."],
+    ["agent", "Are registration and handling included?"],
+    ["business", "Yes, registration and handling charges are included. The total will be 1,090 rupees plus 120 for home collection if needed."],
+  ];
+
+  it("MedPoint: a total that already contains an earlier extra (1,090 = 890 + 200) is not added to again", () => {
+    const { quote, allIn } = run(medpoint, {
+      basePrice: 1090,
+      extras: [{ label: "Home collection", amount: 120 }, { label: "Consultation charge", amount: 200 }],
+      inclusions: { homeCollection: false, gst: true, reportDelivery: true, consumables: true },
+    });
+    expect(quote.extras.map((e) => e.amount)).toEqual([120]);
+    expect(allIn).toBe(1210);
+  });
+
+  it("a total that might contain an earlier extra, with nothing to prove it, gives no number", () => {
+    const lines: Line[] = [
+      ["business", "A self-request adds a 200 rupee consultation charge."],
+      ["agent", "Is GST included?"],
+      ["business", "GST is included. The total will be 1,090 rupees."],
+    ];
+    const { allIn } = run(lines, {
+      basePrice: 1090,
+      extras: [{ label: "consultation charge", amount: 200 }],
+      inclusions: { homeCollection: true, gst: true, reportDelivery: true, consumables: true },
+    });
+    expect(allIn).toBeNull();
+  });
+
+  it("an extra stated after the total is still added (HealthFirst: total first, extras on questioning)", () => {
+    const { allIn } = run(
+      [
+        ["business", "The total is 450 rupees."],
+        ["agent", "Is home collection in that?"],
+        ["business", "Home collection is 150 rupees extra."],
+      ],
+      { basePrice: 450, extras: [{ label: "home collection", amount: 150 }],
+        inclusions: { homeCollection: false, gst: true, reportDelivery: true, consumables: true } }
+    );
+    expect(allIn).toBe(600);
+  });
+});

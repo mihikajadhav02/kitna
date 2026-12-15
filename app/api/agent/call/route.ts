@@ -4,7 +4,7 @@ import { emptyQuote, Quote, type Quote as QuoteType } from "@/lib/quote-schema";
 import { storeTurnAudio } from "@/lib/call-store";
 import { record, timed } from "@/lib/latency";
 import { provisionalQuote } from "@/lib/normalize-quote";
-import { answerLabQuestion } from "@/lib/clarify";
+import { answerLabQuestion, askForTotal } from "@/lib/clarify";
 
 const RequestSchema = z.object({
   businessId: z.string().min(1),
@@ -205,7 +205,7 @@ async function runCall(
     // A lab that asks "adult or child?" will not quote until it hears back.
     const reply = answerLabQuestion(businessText, customerRequest);
     // A reply that already asks for the price is the whole turn: two questions at once get one answer.
-    const followUp = reply && /price/i.test(reply) ? null : question ?? (reply && latest.quote.basePrice === null && !/price/i.test(reply) ? "What would the total be?" : null);
+    const followUp = reply && /price/i.test(reply) ? null : question ?? askForTotal(transcript, latest.quote.basePrice);
     if (!reply && !followUp) break;
     nextMessage = [reply, followUp].filter(Boolean).join(" ");
   }

@@ -51,7 +51,7 @@ function servicePattern(field: InclusionKey) {
 
 /** Words that say a thing is part of the price. A price next to these is the total, not a charge. */
 const INCLUSION_WORDS =
-  /\b(?:includ(?:es|ed|ing)|inclusive|covers?|covered|free|no (?:extra|additional) charges?|no charge|nothing extra)\b/i;
+  /\b(?:includ(?:e|es|ed|ing)|inclusive|covers?|covered|free|no (?:extra|additional) charges?|no charge|nothing extra)\b/i;
 
 /** The lab talked about the item without answering: "we'll see when you come", "depends". */
 const DODGE =
@@ -284,12 +284,39 @@ export function normalizeExtraction(
   });
   extras = extras.filter((extra) => !absorbed.includes(extra));
   const { inclusions, inclusionAnswers } = settleInclusions(extracted.inclusions, transcript, extras);
-  const absorbedFields = new Set(absorbed.map((extra) => inclusionForLabel(extra.label)));
+
+  // "The total will be 1,090 plus 120 for home collection", after "a self-request adds 200": a total stated
+  // after an extra may already contain it. Accept that only when the arithmetic shows it (890 + 200 = 1,090);
+  // otherwise the total is ambiguous and the row gets no number instead of a double count.
+  let ambiguousTotal: string | null = null;
+  const turnNumbers = businessLines.map((line) => numbersIn(numberWordsToDigits(line)));
+  const totalTurn = basePrice === null ? -1 : businessLines.findIndex((line, i) =>
+    turnNumbers[i].includes(basePrice) && /\b(?:total|final|comes to|altogether|all[- ]in)\b/i.test(line));
+  if (totalTurn !== -1 && basePrice !== null) {
+    const totalLine = businessLines[totalTurn].toLowerCase();
+    const words = (label: string) =>
+      label.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !/^(charge|charges|fee|fees|cost|extra|additional)$/.test(w));
+    for (const extra of [...extras]) {
+      if (extra.amount === null || words(extra.label).some((w) => totalLine.includes(w))) continue;
+      const statedAt = businessLines.findIndex((line, i) =>
+        turnNumbers[i].includes(extra.amount!) && words(extra.label).some((w) => line.toLowerCase().includes(w)));
+      if (statedAt === -1 || statedAt >= totalTurn) continue;
+      const earlier = turnNumbers.slice(0, totalTurn + 1).flat();
+      if (earlier.includes(basePrice - extra.amount)) {
+        absorbed.push(extra);
+        extras = extras.filter((e) => e !== extra);
+      } else {
+        ambiguousTotal = `Does the ${basePrice} total include the ${extra.label}?`;
+      }
+    }
+  }
 
   for (const extra of absorbed) {
     const field = inclusionForLabel(extra.label);
     if (field && field !== "gst") inclusions[field] = true;
   }
+
+  const absorbedFields = new Set(absorbed.map((extra) => inclusionForLabel(extra.label)));
 
   // An extra the lab priced out loud but the model left out.
   for (const field of ["homeCollection", "reportDelivery", "consumables"] as const) {
@@ -307,10 +334,11 @@ export function normalizeExtraction(
     ]),
   ];
 
+  if (ambiguousTotal) unansweredQuestions.push(ambiguousTotal);
   const normalized = {
     ...extracted,
-    basePrice,
-    unit,
+    basePrice: ambiguousTotal ? null : basePrice,
+    unit: ambiguousTotal ? null : unit,
     inclusions,
     extras,
     lineItems: tests,

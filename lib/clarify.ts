@@ -64,6 +64,20 @@ export function answerLabQuestion(line: string, request: string): string | null 
   return parts.length > 0 ? parts.join(" ") : null;
 }
 
+export const ASK_TOTAL = "What would the total be?";
+
+/**
+ * Never hang up without the price: when nothing is left to probe but no price was heard, ask once.
+ * Skipped when the newest line already carries a figure, which the background extraction will pick up.
+ */
+export function askForTotal(transcript: Pick<TranscriptTurn, "speaker" | "text">[], basePrice: number | null) {
+  if (basePrice !== null) return null;
+  if (transcript.some((turn) => turn.speaker === "agent" && turn.text.includes(ASK_TOTAL))) return null;
+  const newest = [...transcript].reverse().find((turn) => turn.speaker === "business");
+  if (newest && (newest.text.replace(/(\d),(\d)/g, "$1$2").match(/\d{3,}/g) ?? []).length > 0) return null;
+  return ASK_TOTAL;
+}
+
 /** Did the provider raise this topic at all? Used to spot what they talked around. */
 const FIELD_MENTION: Record<InclusionField, RegExp> = {
   gst: /\bgst\b|\btax\b/i,
