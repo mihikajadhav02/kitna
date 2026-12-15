@@ -320,3 +320,79 @@ describe("eval misses, 15 Dec (lab lines copied from eval/runs.json)", () => {
     expect(allIn).toBeNull();
   });
 });
+
+describe("eval run 2 misses, 15 Dec (no wrong numbers, but no number either)", () => {
+  it('Apex: "one hundred rupees extra" in words still prices the extra', () => {
+    const { allIn } = run(
+      [
+        ["business", "CBC is 350, lipid profile is 600."],
+        ["agent", "Is home collection included in those rates?"],
+        ["business", "Home collection is one hundred rupees extra."],
+        ["agent", "Does that include GST?"],
+        ["business", "Yes, GST is included in those rates."],
+        ["agent", "Is the report included?"],
+        ["business", "The report is included in those prices."],
+        ["agent", "And registration and handling?"],
+        ["business", "Yes, those prices cover registration and handling, too."],
+      ],
+      { basePrice: 950, lineItems: [{ test: "CBC", price: 350 }, { test: "lipid profile", price: 600 }],
+        inclusions: { homeCollection: false, gst: true, reportDelivery: true, consumables: true } }
+    );
+    expect(allIn).toBe(1050);
+  });
+
+  it('Apex: a misheard test name ("Lithida profile is 600") still sums two different prices said together', () => {
+    const { quote } = run([["business", "CBC is 350. Lithida profile is 600."]], {
+      basePrice: null, lineItems: [{ test: "CBC", price: 350 }, { test: "lipid profile", price: 600 }],
+    });
+    expect(quote.basePrice).toBe(950);
+  });
+
+  it("HealthFirst: one price for all the requested tests is a total", () => {
+    const { quote } = run([["business", "450 rupees for the CBC and lipid profile."]], { basePrice: 450, unit: null });
+    expect(quote.unit).toBe("total");
+  });
+
+  it('HealthFirst: "the 450 includes everything" answers registration and handling', () => {
+    const { quote } = run(
+      [
+        ["agent", "Does the 450 rupees you quoted cover registration and handling as well?"],
+        ["business", "Hanji, the 450 includes everything for the tests."],
+      ],
+      { basePrice: 450 }
+    );
+    expect(quote.inclusions.consumables).toBe(true);
+  });
+
+  it("MedPoint: a stated final price that includes the extras is not added to again (would be 1,530)", () => {
+    const { quote, allIn } = run(
+      [
+        ["business", "Hanji, is this for an adult or a child?"],
+        ["agent", "It's for one adult. Is GST included?"],
+        ["business", "GST is included in the quoted price."],
+        ["agent", "Is home collection included?"],
+        ["business", "Home collection is not included, it is an additional 120 rupees."],
+        ["agent", "I don't have a prescription with me. What is the price without one?"],
+        ["business", "Without a prescription there will be an additional 200 rupee consultation charge. The report delivery is included in the price quoted."],
+        ["agent", "Are registration and handling included?"],
+        ["business", "Yes, registration and handling are included. The final price with the extra consultation charge for the self-request and home collection is 1,210 rupees."],
+      ],
+      { basePrice: 1210, extras: [{ label: "consultation charge", amount: 200 }, { label: "home collection", amount: 120 }] }
+    );
+    expect(quote.extras).toEqual([]);
+    expect(allIn).toBe(1210);
+  });
+
+  it("a total with its extras named but not stated as final is still added up (Apex, 950 + 100)", () => {
+    const { allIn } = run(
+      [
+        ["business", "CBC is 350, lipid profile is 600."],
+        ["agent", "Is the report included?"],
+        ["business", "The total of 950 covers the tests only; report delivery is included, but home collection is an extra 100."],
+      ],
+      { basePrice: 950, extras: [{ label: "home collection", amount: 100 }],
+        inclusions: { homeCollection: false, gst: true, reportDelivery: true, consumables: true } }
+    );
+    expect(allIn).toBe(1050);
+  });
+});

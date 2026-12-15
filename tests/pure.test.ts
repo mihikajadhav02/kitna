@@ -136,3 +136,18 @@ describe("answering the lab's own questions", () => {
     expect(answerLabQuestion("Is this for an adult or a child?", "CBC and lipid profile")).toBeNull();
   });
 });
+
+import { numberWordsToDigits } from "@/lib/normalize-quote";
+
+describe("amounts said in words", () => {
+  it.each([
+    ["Home collection is one hundred rupees extra.", "Home collection is 100 rupees extra."],
+    ["That's four fifty only.", "That's 450 only."],
+    ["Eight ninety for both.", "890 for both."],
+    ["It comes to one thousand two hundred ten rupees.", "It comes to 1210 rupees."],
+    ["It's for one adult.", "It's for one adult."],
+    ["For two adults, twenty five each.", "For two adults, 25 each."],
+  ])("%s", (input, output) => {
+    expect(numberWordsToDigits(input)).toBe(output);
+  });
+});

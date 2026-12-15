@@ -204,7 +204,8 @@ async function runCall(
 
     // A lab that asks "adult or child?" will not quote until it hears back.
     const reply = answerLabQuestion(businessText, customerRequest);
-    const followUp = question ?? (reply && latest.quote.basePrice === null && !/price/i.test(reply) ? "What would the total be?" : null);
+    // A reply that already asks for the price is the whole turn: two questions at once get one answer.
+    const followUp = reply && /price/i.test(reply) ? null : question ?? (reply && latest.quote.basePrice === null && !/price/i.test(reply) ? "What would the total be?" : null);
     if (!reply && !followUp) break;
     nextMessage = [reply, followUp].filter(Boolean).join(" ");
   }

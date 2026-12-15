@@ -94,3 +94,14 @@ describe("phone turn", () => {
     expect(stages).toEqual(expect.arrayContaining(["decide", "agent_think", "server_turn"]));
   });
 });
+
+describe("one question at a time", () => {
+  it("asking for the price without a prescription is the whole turn", async () => {
+    createTwilioCallSession("c6", "Price for a CBC and a lipid profile for one adult.");
+    await turn("c6");
+    const reply = await (await turn("c6", "Is this a self-request or prescribed by a doctor?")).text();
+    expect(reply).toContain("What is the price without one?");
+    const said = /<Say>([^<]*)<\/Say>/.exec(reply)![1];
+    expect((said.match(/\?/g) ?? []).length).toBe(1);
+  });
+});

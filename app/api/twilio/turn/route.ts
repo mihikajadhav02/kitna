@@ -142,7 +142,8 @@ export async function POST(request: Request) {
 
     // A lab that asks "adult or child?" will not quote until it hears back.
     const reply = speechResult ? answerLabQuestion(speechResult, session.request) : null;
-    const followUp = question ?? (reply && latest.basePrice === null && !/price/i.test(reply) ? "What would the total be?" : null);
+    // A reply that already asks for the price is the whole turn: two questions at once get one answer.
+    const followUp = reply && /price/i.test(reply) ? null : question ?? (reply && latest.basePrice === null && !/price/i.test(reply) ? "What would the total be?" : null);
     if (!reply && !followUp) return sent(session, turnStart, endCall(request, session));
     const line = [reply, followUp].filter(Boolean).join(" ");
 

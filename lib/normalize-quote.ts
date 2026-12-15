@@ -60,7 +60,48 @@ const DODGE =
 /** "It does not cover the report": says what a charge is not, not whether the item is in the price. */
 const NEGATED_COVERAGE = /\b(?:does ?n[o']t|do ?n[o']t|is ?n[o']t|not)\s+(?:cover|include)/i;
 
-export function answerSaysServiceIsExtra(text: string, field: InclusionKey) {
+const UNITS: Record<string, number> = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+
+/** "one hundred rupees" → "100 rupees", "two thousand" → "2000": speech-to-text writes some amounts as words. */
+export function numberWordsToDigits(text: string) {
+  return text.replace(
+    /\b(?:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)(?:[\s-]+(?:and\s+)?)?)+\b/gi,
+    (phrase) => {
+      const words = phrase.toLowerCase().trim().split(/[\s-]+/).filter((w) => w !== "and");
+      // "four fifty", "eight ninety": said prices in Indian English mean 450 and 890.
+      if (words.length === 2 && UNITS[words[0]] >= 1 && UNITS[words[0]] <= 9 && UNITS[words[1]] >= 20 && UNITS[words[1]] % 10 === 0) {
+        return `${UNITS[words[0]] * 100 + UNITS[words[1]]}${/\s$/.test(phrase) ? " " : ""}`;
+      }
+      let total = 0;
+      let current = 0;
+      for (const word of words) {
+        if (word in UNITS) current += UNITS[word];
+        else if (word === "hundred") current = (current || 1) * 100;
+        else if (word === "thousand") {
+          total += (current || 1) * 1000;
+          current = 0;
+        }
+      }
+      const value = total + current;
+      // Leave lone small words alone ("one adult", "for two"); only amounts become digits.
+      return value >= 20 ? `${value}${/\s$/.test(phrase) ? " " : ""}` : phrase;
+    }
+  );
+}
+
+/** Split at clause boundaries so "report is included, but home collection is extra" is two claims. */
+function clauses(text: string) {
+  return text.split(/[;.!?]\s*|,?\s+but\s+|,\s+(?=\w+(?:\s\w+)?\s+(?:is|are)\b)/i).filter((c) => c.trim());
+}
+
+export function answerSaysServiceIsExtra(text: string, field: InclusionKey): boolean {
+  const parts = clauses(numberWordsToDigits(text));
+  if (parts.length > 1) return parts.some((part) => answerSaysServiceIsExtra(part, field));
+  text = parts[0] ?? text;
   const service = servicePattern(field);
   const explicitExtra = "(?:extra|not included|additional|separate|chargeable|excluded)";
   const hasCharge = "(?:₹|rs\\.?|rupees?)\\s*\\d+|\\d+\\s*(?:₹|rs\\.?|rupees?)|\\d+\\s*%";
@@ -72,7 +113,7 @@ export function answerSaysServiceIsExtra(text: string, field: InclusionKey) {
 }
 
 export function answerImpliesServiceIncluded(text: string, field: InclusionKey) {
-  if (/\b(?:all[ -]?inclusive|no (?:extra|additional) charges?|no charge|nothing extra|that'?s all)\b/i.test(text)) {
+  if (/\b(?:all[ -]?inclusive|no (?:extra|additional) charges?|no charge|nothing extra|that'?s all|(?:includes|covers|cover) (?:everything|it all)|everything is (?:included|covered))\b/i.test(text)) {
     return true;
   }
   if (/\b(?:it'?s|that'?s|just)?\s*₹?\s*\d+(?:\.\d+)?\s*(?:rupees?)?\s+only\b/i.test(text)) {
@@ -97,12 +138,16 @@ const FIELD_LABEL = { homeCollection: "home collection", reportDelivery: "report
 
 /** The amount the lab put on an extra in this line: "home collection is 100 extra" → 100. */
 export function statedCharge(line: string, field: keyof typeof FIELD_LABEL) {
-  for (const sentence of line.split(/(?<=[.!?])\s+|\s+but\s+/i)) {
+  for (const sentence of numberWordsToDigits(line).split(/(?<=[.!?])\s+|\s+but\s+/i)) {
     if (!answerSaysServiceIsExtra(sentence, field)) continue;
     const match = new RegExp(`(?:${servicePattern(field)})[^.?!]{0,40}?(\\d[\\d,]*)`, "i").exec(sentence);
     if (match) return Number(match[match.length - 1].replace(/,/g, ""));
   }
   return null;
+}
+
+function numbersIn(text: string) {
+  return (text.replace(/(\d),(\d)/g, "$1$2").match(/\d+/g) ?? []).map(Number);
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -201,21 +246,54 @@ export function normalizeExtraction(
   // A per-test provider can state every requested rate without volunteering their sum. Adding
   // them is arithmetic, not invention, but only when the lab really said each price.
   const priced = tests.filter((item): item is { test: string; price: number } => item.price !== null);
+  const spoken = businessLines.map((line) => numbersIn(numberWordsToDigits(line)));
+  const eachPriced =
+    priced.every((item) => pricedByName(item, tests.map((t) => t.test).filter((t) => t !== item.test), businessLines)) ||
+    // Speech-to-text can mangle a name ("Lithida profile is 600"). Different prices said in one line still
+    // count; one price said once ("700 for both") never becomes two.
+    (new Set(priced.map((item) => item.price)).size === priced.length &&
+      spoken.some((said) => priced.every((item) => said.includes(item.price))));
   const lineItemTotal =
-    tests.length > 0 &&
-    priced.length === tests.length &&
-    priced.every((item) => pricedByName(item, tests.map((t) => t.test).filter((t) => t !== item.test), businessLines))
+    tests.length > 1 && priced.length === tests.length && eachPriced
       ? priced.reduce((total, item) => total + item.price, 0)
       : null;
   const basePrice = lineItemTotal ?? extracted.basePrice;
-  const unit = lineItemTotal === null ? extracted.unit : "total";
+  // "450 rupees for the CBC and lipid profile": one price for all the requested tests is their total.
+  const coversAllTests = (line: string) =>
+    (line.match(/\bcbc\b|lipid|\btsh\b|\bt3\b|\bt4\b|vitamin|hba1c|liver|kidney|thyroid/gi) ?? []).length >= 2 ||
+    /\b(?:total|together|both|bundle|combined)\b/i.test(line);
+  const unit =
+    lineItemTotal !== null
+      ? "total"
+      : extracted.unit === null && basePrice !== null &&
+          businessLines.some((line) => numbersIn(numberWordsToDigits(line)).includes(basePrice) && coversAllTests(line))
+        ? "total"
+        : extracted.unit;
 
-  const extras = [...extracted.extras, ...serviceExtras].filter((extra) => !/\bgst\b/i.test(extra.label));
+  let extras = [...extracted.extras, ...serviceExtras].filter((extra) => !/\bgst\b/i.test(extra.label));
+
+  // "The final price with the consultation charge and home collection is 1,210": those extras are
+  // already inside the price. Adding them again would show 1,530.
+  const finalSentences = businessLines
+    .flatMap((line) => numberWordsToDigits(line).replace(/(\d),(\d)/g, "$1$2").split(/(?<=[.!?;])\s+/))
+    .filter((sentence) => basePrice !== null && numbersIn(sentence).includes(basePrice) &&
+      /\b(?:final|all[- ]in|altogether|in all|comes to|grand total|everything included)\b/i.test(sentence));
+  const absorbed = extras.filter((extra) => {
+    const keyword = extra.label.toLowerCase().replace(/\b(?:charge|fee|fees|cost|extra|additional)\b/g, "").trim();
+    return keyword.length > 2 && finalSentences.some((sentence) => sentence.toLowerCase().includes(keyword));
+  });
+  extras = extras.filter((extra) => !absorbed.includes(extra));
   const { inclusions, inclusionAnswers } = settleInclusions(extracted.inclusions, transcript, extras);
+  const absorbedFields = new Set(absorbed.map((extra) => inclusionForLabel(extra.label)));
+
+  for (const extra of absorbed) {
+    const field = inclusionForLabel(extra.label);
+    if (field && field !== "gst") inclusions[field] = true;
+  }
 
   // An extra the lab priced out loud but the model left out.
   for (const field of ["homeCollection", "reportDelivery", "consumables"] as const) {
-    if (inclusions[field] !== false || extras.some((extra) => inclusionForLabel(extra.label) === field)) continue;
+    if (inclusions[field] !== false || absorbedFields.has(field) || extras.some((extra) => inclusionForLabel(extra.label) === field)) continue;
     const amount = businessLines.map((line) => statedCharge(line, field)).find((n) => n !== null);
     if (amount !== undefined) extras.push({ label: FIELD_LABEL[field], amount });
   }
