@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeExtraction, type ExtractedFields } from "@/lib/normalize-quote";
+import { normalizeExtraction, provisionalQuote, type ExtractedFields } from "@/lib/normalize-quote";
 import { computeAllIn } from "@/lib/quote-schema";
 
 // Lab lines below are copied from real simulated calls (server log, 15 Dec 2026).
@@ -195,5 +195,40 @@ describe("rules that already worked", () => {
       inclusions: { homeCollection: null, gst: true, reportDelivery: null, consumables: null },
     });
     expect(quote.inclusions.gst).toBe(false);
+  });
+});
+
+describe("provisional quote: the agent's next question cannot wait for extraction", () => {
+  const empty = normalizeExtraction(extracted(), [], "lab", "Lab");
+
+  it("picks up inclusions the lab volunteered in its newest line", () => {
+    const quote = provisionalQuote(empty, transcript([
+      ["agent", "Hello, I'm an automated assistant calling on behalf of a customer. They need a CBC and a lipid profile for one adult."],
+      ["business", "The price for a CBC and lipid profile together is 750 rupees. That's all inclusive, home collection and GST both."],
+    ]));
+    expect(quote.inclusions.homeCollection).toBe(true);
+    expect(quote.inclusions.gst).toBe(true);
+    expect(quote.inclusions.reportDelivery).toBeNull();
+  });
+
+  it("files the newest answer against the question just asked", () => {
+    const quote = provisionalQuote(empty, transcript([
+      ["business", "The price for a CBC and lipid profile is 450 rupees."],
+      ["agent", "Does the 450 include GST?"],
+      ["business", "Haji, GST is extra at 18%."],
+    ]));
+    expect(quote.inclusions.gst).toBe(false);
+  });
+
+  it("keeps what the last full extraction knew", () => {
+    const earlier = normalizeExtraction(
+      extracted({ basePrice: 450, inclusions: { homeCollection: false, gst: null, reportDelivery: null, consumables: null }, extras: [{ label: "Home collection", amount: 150 }] }),
+      [],
+      "lab",
+      "Lab"
+    );
+    const quote = provisionalQuote(earlier, transcript([["business", "Hanji, 450 only."]]));
+    expect(quote.basePrice).toBe(450);
+    expect(quote.inclusions.homeCollection).toBe(false);
   });
 });

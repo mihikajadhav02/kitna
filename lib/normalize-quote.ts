@@ -45,7 +45,7 @@ function serviceIsIncluded(text: string, field: InclusionKey) {
       ? "consumable|registration|handling"
       : "gst";
   return new RegExp(
-    "(?:" + service + ").{0,50}(?:included|free|no charge)|(?:included|free|no charge).{0,50}(?:" + service + ")",
+    "(?:" + service + ").{0,50}(?:included|inclusive|free|no charge)|(?:included|inclusive|free|no charge).{0,50}(?:" + service + ")",
     "i"
   ).test(text);
 }
@@ -99,6 +99,57 @@ export function settleFromAnswer(answer: string, field: InclusionKey): boolean |
   return undefined;
 }
 
+type Turn = Pick<TranscriptTurn, "speaker" | "text" | "turnIndex">;
+
+/**
+ * Settle each inclusion from what the lab actually said: things it volunteered as included,
+ * its direct answer to the question about each item (a dodge stays unknown), priced extras,
+ * and "GST is extra". Pure and fast, so the agent can use it before the model's extraction lands.
+ */
+export function settleInclusions(
+  start: Quote["inclusions"],
+  transcript: Turn[],
+  extras: { label: string }[] = []
+) {
+  const businessLines = transcript.filter((turn) => turn.speaker === "business").map((turn) => turn.text);
+  const inclusionAnswers = transcript.flatMap((turn, index) => {
+    const field = turn.speaker === "agent" ? fieldAskedByQuestion(turn.text) : null;
+    const answer = transcript[index + 1];
+    return field && answer?.speaker === "business" ? [{ field, question: turn.text, answer: answer.text }] : [];
+  });
+  const inclusions = { ...start };
+
+  for (const line of businessLines) {
+    (["gst", "homeCollection", "reportDelivery", "consumables"] as const).forEach((field) => {
+      if (serviceIsIncluded(line, field)) inclusions[field] = true;
+    });
+  }
+
+  // The lab's direct answer to the question about an item wins, including a dodge:
+  // if they talked around it, it stays unknown even when the model guessed.
+  for (const { field, answer } of inclusionAnswers) {
+    const settled = settleFromAnswer(answer, field);
+    if (settled !== undefined) inclusions[field] = settled;
+  }
+
+  for (const extra of extras) {
+    const field = inclusionForLabel(extra.label);
+    if (field) inclusions[field] = false;
+  }
+
+  if (businessLines.some((line) => /\bgst\b.*\b(extra|18\s*%)/i.test(line))) inclusions.gst = false;
+
+  return { inclusions, inclusionAnswers };
+}
+
+/**
+ * The last full extraction, brought up to date with the lab's newest lines by the rules above.
+ * Lets the agent pick its next question without waiting seconds for the model to re-extract.
+ */
+export function provisionalQuote(latest: Quote, transcript: Turn[]): Quote {
+  return { ...latest, inclusions: settleInclusions(latest.inclusions, transcript, latest.extras).inclusions };
+}
+
 /**
  * The server's deterministic rules on top of the model's extraction: sum stated line items,
  * settle each inclusion from the lab's own answer to the question that asked about it,
@@ -106,7 +157,7 @@ export function settleFromAnswer(answer: string, field: InclusionKey): boolean |
  */
 export function normalizeExtraction(
   extracted: ExtractedFields,
-  transcript: Pick<TranscriptTurn, "speaker" | "text" | "turnIndex">[],
+  transcript: Turn[],
   providerId: string,
   providerName: string
 ): Quote {
@@ -121,44 +172,8 @@ export function normalizeExtraction(
   const basePrice = lineItemTotal ?? extracted.basePrice;
   const unit = lineItemTotal === null ? extracted.unit : "total";
 
-  const businessLines = transcript
-    .filter((turn) => turn.speaker === "business")
-    .map((turn) => turn.text);
-  const inclusionAnswers = transcript.flatMap((turn, index) => {
-    const field =
-      turn.speaker === "agent" ? fieldAskedByQuestion(turn.text) : null;
-    const answer = transcript[index + 1];
-    return field && answer?.speaker === "business"
-      ? [{ field, question: turn.text, answer: answer.text }]
-      : [];
-  });
-  const inclusions = { ...extracted.inclusions };
   const extras = extracted.extras.filter((extra) => !/\bgst\b/i.test(extra.label));
-
-  for (const line of businessLines) {
-    (["gst", "homeCollection", "reportDelivery", "consumables"] as const).forEach(
-      (field) => {
-        if (serviceIsIncluded(line, field)) inclusions[field] = true;
-      }
-    );
-  }
-
-  // The lab's direct answer to the question about an item wins, including a dodge:
-  // if they talked around it, it stays unknown even when the model guessed.
-  for (const { field, answer } of inclusionAnswers) {
-    const settled = settleFromAnswer(answer, field);
-    if (settled !== undefined) inclusions[field] = settled;
-  }
-
-  for (const extra of extracted.extras) {
-    const field = inclusionForLabel(extra.label);
-    if (field) inclusions[field] = false;
-  }
-
-  const explicitGstExtra = businessLines.some((line) =>
-    /\bgst\b.*\b(extra|18\s*%)/i.test(line)
-  );
-  if (explicitGstExtra) inclusions.gst = false;
+  const { inclusions, inclusionAnswers } = settleInclusions(extracted.inclusions, transcript, extracted.extras);
 
   const unansweredQuestions = [
     ...new Set([

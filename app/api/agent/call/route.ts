@@ -3,6 +3,7 @@ import { nextClarification, type TranscriptTurn } from "@/lib/clarify";
 import { emptyQuote, Quote, type Quote as QuoteType } from "@/lib/quote-schema";
 import { storeTurnAudio } from "@/lib/call-store";
 import { record, timed } from "@/lib/latency";
+import { provisionalQuote } from "@/lib/normalize-quote";
 
 const RequestSchema = z.object({
   businessId: z.string().min(1),
@@ -122,12 +123,28 @@ async function runCall(
   const sampleId = `${callId}:${businessId}`;
   const transcript: TranscriptTurn[] = [];
   let nextMessage = `Hello, I'm an automated assistant calling on behalf of a customer. They need ${testsOnly(customerRequest)}.`;
-  let quote = emptyQuote(
+  const quote = emptyQuote(
     businessId,
     providerName,
     "Call ended before a quote was extracted."
   );
   let modelCalls = 0;
+  // Extractions finish out of order in principle; keep the one that saw the most transcript.
+  const latest = { quote, turns: 0 };
+  let pending: Promise<void> | null = null;
+  const startExtraction = (seen: TranscriptTurn[]) => {
+    const turnIndex = seen.length - 1;
+    const run = timed(sampleId, "simulated", turnIndex, "extract", () =>
+      postJson(`${origin}/api/extract`, { transcript: seen, providerId: businessId, providerName })
+    ).then((result) => {
+      if (seen.length >= latest.turns) {
+        latest.quote = Quote.parse(result);
+        latest.turns = seen.length;
+      }
+    });
+    // A failed extraction leaves the previous quote in place; the call goes on.
+    pending = Promise.all([pending, run.catch(() => undefined)]).then(() => undefined);
+  };
 
   // At most five complete exchanges fit the 25-call model budget. Five is
   // sufficient for the opening plus the four required inclusion questions.
@@ -167,15 +184,9 @@ async function runCall(
     storeTurnAudio(callId, businessId, businessTurnIndex, businessAudio);
     addTurn(transcript, "business", businessText, true, onTurn);
 
-    quote = Quote.parse(
-      await timed(sampleId, "simulated", businessTurnIndex, "extract", () =>
-        postJson(`${origin}/api/extract`, {
-          transcript,
-          providerId: businessId,
-          providerName,
-        })
-      )
-    );
+    // Full extraction takes seconds, and the next question does not need to wait for it:
+    // it runs in the background and lands well before the lab finishes its next reply.
+    startExtraction([...transcript]);
     modelCalls += 1;
 
     if (cannotHelp(businessText)) {
@@ -183,14 +194,19 @@ async function runCall(
       break;
     }
 
-    const question = await timed(sampleId, "simulated", businessTurnIndex, "decide", () => nextClarification(transcript, quote));
+    // The newest full extraction, brought up to date with what the lab just said.
+    const question = await timed(sampleId, "simulated", businessTurnIndex, "decide", () =>
+      nextClarification(transcript, provisionalQuote(latest.quote, transcript))
+    );
     record(sampleId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
     modelCalls += 1;
     if (!question) break;
     nextMessage = question;
   }
 
-  return { quote, transcript };
+  // The table shows the extraction of the whole call, so wait for the last one.
+  if (pending) await pending;
+  return { quote: latest.quote, transcript };
 }
 
 function sse(data: unknown) {

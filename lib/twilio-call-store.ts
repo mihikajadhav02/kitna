@@ -10,6 +10,8 @@ export type TwilioCallSession = {
   complete: boolean;
   /** When our last TwiML response left (ms since epoch), to time the caller's turn. */
   lastResponseAt?: number;
+  /** How many transcript turns the stored quote was extracted from. */
+  quoteTurns?: number;
 };
 
 const sessions = new Map<string, TwilioCallSession>();

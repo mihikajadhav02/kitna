@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import twilio from "twilio";
 import { nextClarification } from "@/lib/clarify";
-import { Quote } from "@/lib/quote-schema";
+import { emptyQuote, Quote } from "@/lib/quote-schema";
+import { provisionalQuote } from "@/lib/normalize-quote";
 import {
   appendTwilioTurn,
   getTwilioCallSession,
@@ -52,25 +54,45 @@ function gatherResponse(request: Request, session: TwilioCallSession, line: stri
   return xml(response);
 }
 
-async function extractQuote(request: Request, session: TwilioCallSession) {
-  const turnIndex = Math.max(0, session.transcript.length - 1);
-  const response = await timed(session.callId, "phone", turnIndex, "extract", () => fetch(`${publicUrl(request)}/api/extract`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      transcript: session.transcript,
-      providerId: "twilio-phone",
-      providerName: "Phone call",
-    }),
-  }));
+/**
+ * Full quote extraction for the transcript as it stands now. Runs after the TwiML response
+ * has gone back to Twilio, so the caller never waits on it; the newest result wins.
+ */
+async function extractQuote(origin: string, session: TwilioCallSession, seen: TwilioCallSession["transcript"]) {
+  const response = await timed(session.callId, "phone", Math.max(0, seen.length - 1), "extract", () =>
+    fetch(`${origin}/api/extract`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transcript: seen, providerId: "twilio-phone", providerName: "Phone call" }),
+    })
+  );
   if (!response.ok) throw new Error("Quote extraction failed.");
-  session.quote = Quote.parse(await response.json());
-  return session.quote;
+  const quote = Quote.parse(await response.json());
+  if (seen.length >= (session.quoteTurns ?? 0)) {
+    session.quote = quote;
+    session.quoteTurns = seen.length;
+  }
 }
 
-async function endCall(request: Request, session: TwilioCallSession) {
-  if (!session.quote) await extractQuote(request, session);
-  session.complete = true;
+function extractAfterResponse(request: Request, session: TwilioCallSession, onDone?: () => void) {
+  const origin = publicUrl(request);
+  const seen = [...session.transcript];
+  after(async () => {
+    try {
+      await extractQuote(origin, session, seen);
+    } catch (error) {
+      console.error("Twilio extraction failed:", error);
+    } finally {
+      onDone?.();
+    }
+  });
+}
+
+function endCall(request: Request, session: TwilioCallSession) {
+  // The call is complete once the final extraction lands, so the page never shows a stale quote.
+  extractAfterResponse(request, session, () => {
+    session.complete = true;
+  });
   const response = new twilio.twiml.VoiceResponse();
   response.say("Thank you for your time. Goodbye.");
   response.hangup();
@@ -110,13 +132,16 @@ export async function POST(request: Request) {
 
     const businessTurns = session.transcript.filter((turn) => turn.speaker === "business").length;
     const turnIndex = Math.max(0, session.transcript.length - 1);
-    const quote = await extractQuote(request, session);
-    if (businessTurns >= MAX_BUSINESS_TURNS) return sent(session, turnStart, await endCall(request, session));
+    if (businessTurns >= MAX_BUSINESS_TURNS) return sent(session, turnStart, endCall(request, session));
 
-    const question = await timed(session.callId, "phone", turnIndex, "decide", () => nextClarification(session.transcript, quote));
+    // Decide from the newest full extraction plus the rules applied to what the caller just said.
+    // The full extraction for this turn runs after we answer Twilio.
+    const latest = provisionalQuote(session.quote ?? emptyQuote("twilio-phone", "Phone call"), session.transcript);
+    const question = await timed(session.callId, "phone", turnIndex, "decide", () => nextClarification(session.transcript, latest));
     record(session.callId, "phone", turnIndex, "agent_think", performance.now() - turnStart);
-    if (!question) return sent(session, turnStart, await endCall(request, session));
+    if (!question) return sent(session, turnStart, endCall(request, session));
 
+    extractAfterResponse(request, session);
     appendTwilioTurn(session, "agent", question);
     return sent(session, turnStart, gatherResponse(request, session, question));
   } catch (error) {

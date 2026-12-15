@@ -403,6 +403,7 @@ CHOOSING THE FIELD
 - Pick the one whose answer would move the final bill most, judged from this call.
 - Something the provider brushed past, deflected, or answered around outranks something they simply never had reason to mention. A dodge is a signal.
 - If they already volunteered that something is part of the price, it is not in unresolvedFields — do not revisit it.
+- partialQuote can lag one reply behind the transcript. The transcript is the truth: if the provider's newest line already settles a field, pick a different one.
 
 WRITING THE QUESTION
 - It must point at something this provider actually said: the figure they quoted, a phrase they used, or a condition they attached. If the question would read identically to a call with any other lab, it is wrong.

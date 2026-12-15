@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// after() needs a live Next request; here we collect the callbacks and run them by hand.
+const afterQueue: (() => Promise<void> | void)[] = [];
+vi.mock("next/server", () => ({ after: (fn: () => Promise<void> | void) => afterQueue.push(fn) }));
+
+import { POST } from "@/app/api/twilio/turn/route";
+import { createTwilioCallSession, getTwilioCallSession } from "@/lib/twilio-call-store";
+import { emptyQuote } from "@/lib/quote-schema";
+import { allSamples, clearSamples } from "@/lib/latency";
+
+const extractCalls: { turns: number }[] = [];
+
+function turn(callId: string, speech?: string) {
+  const body = new URLSearchParams(speech ? { SpeechResult: speech } : {});
+  return POST(
+    new Request(`http://localhost/api/twilio/turn?callId=${callId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    })
+  );
+}
+
+async function runAfter() {
+  while (afterQueue.length) await afterQueue.shift()!();
+}
+
+beforeEach(() => {
+  afterQueue.length = 0;
+  extractCalls.length = 0;
+  clearSamples();
+  delete process.env.OPENAI_API_KEY; // the question falls back to deterministic wording, no network
+  process.env.PUBLIC_URL = "http://localhost";
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const { transcript } = JSON.parse(String(init.body));
+    extractCalls.push({ turns: transcript.length });
+    return Response.json({ ...emptyQuote("twilio-phone", "Phone call"), status: "quoted", basePrice: 450, unit: "total" });
+  });
+});
+
+describe("phone turn", () => {
+  it("answers Twilio with the next question before extraction runs", async () => {
+    createTwilioCallSession("c1", "Price for a CBC and a lipid profile for one adult.");
+    const opening = await (await turn("c1")).text();
+    expect(opening).toContain("They need a CBC and a lipid profile");
+
+    const reply = await (await turn("c1", "The price for a CBC and lipid profile is 450 rupees.")).text();
+    expect(reply).toContain("<Gather");
+    expect(reply).toMatch(/\?/);
+    expect(extractCalls).toHaveLength(0); // nothing blocked the response
+
+    await runAfter();
+    expect(extractCalls).toEqual([{ turns: 2 }]); // the lab's line, not our new question
+    expect(getTwilioCallSession("c1")!.quote?.basePrice).toBe(450);
+  });
+
+  it("never asks about something the caller settled in the line it just said", async () => {
+    // No extraction has run yet: only the rules on the newest line know GST is extra.
+    for (let i = 0; i < 5; i += 1) {
+      createTwilioCallSession(`c2-${i}`, "CBC and lipid profile");
+      await turn(`c2-${i}`);
+      const reply = await (await turn(`c2-${i}`, "450 rupees. GST is extra at 18%, home collection is included.")).text();
+      expect(reply).not.toMatch(/GST|home collection/i);
+    }
+  });
+
+  it("marks the call complete only after the final extraction", async () => {
+    createTwilioCallSession("c3", "CBC");
+    await turn("c3");
+    const session = getTwilioCallSession("c3")!;
+    // eight answers end the call
+    for (let i = 0; i < 8; i += 1) await turn("c3", "Hanji, 450 only.");
+    const last = await (await turn("c3", "Hanji.")).text();
+    expect(last).toContain("<Hangup");
+    expect(session.complete).toBe(false);
+    await runAfter();
+    expect(session.complete).toBe(true);
+    expect(session.quote).not.toBeNull();
+  });
+
+  it("times the agent's thinking on every turn", async () => {
+    createTwilioCallSession("c4", "CBC");
+    await turn("c4");
+    await turn("c4", "450 rupees.");
+    const stages = allSamples().map((s) => s.stage);
+    expect(stages).toEqual(expect.arrayContaining(["decide", "agent_think", "server_turn"]));
+  });
+});
