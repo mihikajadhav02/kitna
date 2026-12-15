@@ -81,7 +81,17 @@ Every turn is timed per stage. Open `/latency` while calls run to see p50, p95 a
 
 To measure: start the server, then `npm run latency -- http://localhost:<port> 3` runs 12 simulated calls (every persona at least once) and prints the table.
 
-Results: not recorded yet.
+Baseline, 15 Dec 2026: 12 simulated calls, 51 agent turns, on a laptop against the OpenAI API.
+
+| Stage | p50 | p95 |
+|---|---|---|
+| Agent thinking time | 5.34 s | 6.74 s |
+| Quote extraction | 3.42 s | 4.90 s |
+| Speech-to-text | 0.97 s | 1.79 s |
+| Next question | 1.02 s | 1.33 s |
+| Simulated lab reply (not the agent) | 3.01 s | 3.76 s |
+
+Extraction is about two thirds of the wait, and stt → extract → decide run one after another. A 5-second silence is too long for a phone call; that is the next thing to cut.
 
 ## Tests
 
