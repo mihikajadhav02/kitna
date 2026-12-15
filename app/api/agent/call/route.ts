@@ -2,6 +2,7 @@ import { z } from "zod";
 import { nextClarification, type TranscriptTurn } from "@/lib/clarify";
 import { emptyQuote, Quote, type Quote as QuoteType } from "@/lib/quote-schema";
 import { storeTurnAudio } from "@/lib/call-store";
+import { record, timed } from "@/lib/latency";
 
 const RequestSchema = z.object({
   businessId: z.string().min(1),
@@ -134,14 +135,14 @@ async function runCall(
     const agentTurnIndex = transcript.length;
     const agentAudio =
       businessId === liveAudioBusinessId
-        ? await synthesizeAgentLine(nextMessage)
+        ? await timed(callId, "simulated", agentTurnIndex, "agent_tts", () => synthesizeAgentLine(nextMessage))
         : undefined;
     if (agentAudio) {
       storeTurnAudio(callId, businessId, agentTurnIndex, agentAudio);
     }
     addTurn(transcript, "agent", nextMessage, Boolean(agentAudio), onTurn);
     const business = BusinessResponseSchema.parse(
-      await postJson(
+      await timed(callId, "simulated", agentTurnIndex, "lab_reply", () => postJson(
         `${origin}/api/business/${encodeURIComponent(businessId)}`,
         {
           history: transcript.map((turn) => ({
@@ -149,31 +150,39 @@ async function runCall(
             content: turn.text,
           })),
         }
-      )
+      ))
     );
     modelCalls += 2;
 
     // Deliberately ignore business.text: agent knowledge comes only from
     // synthesized audio that is transcribed below.
     const businessAudio = Buffer.from(business.audioBase64, "base64");
-    const businessText = await transcribe(business.audioBase64);
-    modelCalls += 1;
+    // The agent's turn starts here: the lab has finished speaking.
     const businessTurnIndex = transcript.length;
+    const thinkStart = performance.now();
+    const businessText = await timed(callId, "simulated", businessTurnIndex, "stt", () => transcribe(business.audioBase64));
+    modelCalls += 1;
     storeTurnAudio(callId, businessId, businessTurnIndex, businessAudio);
     addTurn(transcript, "business", businessText, true, onTurn);
 
     quote = Quote.parse(
-      await postJson(`${origin}/api/extract`, {
-        transcript,
-        providerId: businessId,
-        providerName,
-      })
+      await timed(callId, "simulated", businessTurnIndex, "extract", () =>
+        postJson(`${origin}/api/extract`, {
+          transcript,
+          providerId: businessId,
+          providerName,
+        })
+      )
     );
     modelCalls += 1;
 
-    if (cannotHelp(businessText)) break;
+    if (cannotHelp(businessText)) {
+      record(callId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
+      break;
+    }
 
-    const question = await nextClarification(transcript, quote);
+    const question = await timed(callId, "simulated", businessTurnIndex, "decide", () => nextClarification(transcript, quote));
+    record(callId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
     modelCalls += 1;
     if (!question) break;
     nextMessage = question;

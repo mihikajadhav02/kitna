@@ -67,6 +67,20 @@ Environment variables (put them in `.env.local`, never commit them):
 | `PUBLIC_URL` | A public HTTPS address for Twilio's webhooks (e.g. an ngrok tunnel) |
 | `DEMO_MODE=1` | Replay the recorded demo calls instead of calling |
 
+## Latency
+
+Every turn is timed per stage. Open `/latency` while calls run to see p50, p95 and max per stage (JSON at `/api/latency`, every sample at `/api/latency?raw=1`). Each sample is also logged as one `[latency]` JSON line.
+
+| Stage | What it covers |
+|---|---|
+| `agent_think` | From the other side going quiet to our next question being ready: stt + extract + decide |
+| `stt`, `extract`, `decide` | Transcription (simulated calls), quote extraction, choosing the next question |
+| `server_turn` | Phone: Twilio's webhook arriving to our TwiML going back |
+| `caller_turn` | Phone: our reply leaving to the next webhook. Covers Twilio speaking our line, the caller answering, end-of-speech detection and Twilio's recognition |
+| `lab_reply`, `agent_tts` | Simulated lab's reply (stands in for a person) and the agent's voice |
+
+Results: not recorded yet.
+
 ## Code map
 
 | Path | What it does |
@@ -79,12 +93,13 @@ Environment variables (put them in `.env.local`, never commit them):
 | `app/api/extract` | Transcript → structured quote (JSON output, validated) |
 | `lib/clarify.ts` | Which inclusion to probe next, and the fallback when the model is down |
 | `lib/quote-schema.ts` | The quote schema everything is compared in |
+| `lib/latency.ts` | Per-stage timing and the p50/p95 summary |
 
 ## Limitations and next steps
 
 - Calls run through Twilio speech `<Gather>` turns, not a streaming audio pipeline. Next: Twilio Media Streams or LiveKit for lower latency and barge-in.
 - No DTMF yet, so an IVR menu ("press 1 for…") ends the call. No retry if a call drops.
-- Per-stage latency is not measured yet.
+- Latency samples live in memory too; hosted runs keep them in the `[latency]` log lines.
 - Call state lives in memory, so it resets when the server restarts.
 
 Built by [Mihika Jadhav](https://github.com/mihikajadhav02).

@@ -6,6 +6,7 @@ import {
   getTwilioCallSession,
   type TwilioCallSession,
 } from "@/lib/twilio-call-store";
+import { record, timed } from "@/lib/latency";
 
 export const runtime = "nodejs";
 
@@ -52,7 +53,8 @@ function gatherResponse(request: Request, session: TwilioCallSession, line: stri
 }
 
 async function extractQuote(request: Request, session: TwilioCallSession) {
-  const response = await fetch(`${publicUrl(request)}/api/extract`, {
+  const turnIndex = Math.max(0, session.transcript.length - 1);
+  const response = await timed(session.callId, "phone", turnIndex, "extract", () => fetch(`${publicUrl(request)}/api/extract`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -60,7 +62,7 @@ async function extractQuote(request: Request, session: TwilioCallSession) {
       providerId: "twilio-phone",
       providerName: "Phone call",
     }),
-  });
+  }));
   if (!response.ok) throw new Error("Quote extraction failed.");
   session.quote = Quote.parse(await response.json());
   return session.quote;
@@ -75,33 +77,48 @@ async function endCall(request: Request, session: TwilioCallSession) {
   return xml(response);
 }
 
+/** Stamp the end of a server turn: how long we took, and when our reply left. */
+function sent(session: TwilioCallSession, turnStart: number, response: Response) {
+  const turnIndex = Math.max(0, session.transcript.length - 1);
+  record(session.callId, "phone", turnIndex, "server_turn", performance.now() - turnStart);
+  session.lastResponseAt = Date.now();
+  return response;
+}
+
 export async function POST(request: Request) {
+  const turnStart = performance.now();
   try {
     const callId = new URL(request.url).searchParams.get("callId");
     const session = callId ? getTwilioCallSession(callId) : undefined;
     if (!session) {
       return new Response("Unknown call session.", { status: 404 });
     }
+    // Twilio spoke our last line, the caller answered, Twilio detected the end of speech and recognised it.
+    if (session.lastResponseAt) {
+      record(session.callId, "phone", session.transcript.length, "caller_turn", Date.now() - session.lastResponseAt);
+    }
 
     if (!session.started) {
       session.started = true;
       const opening = `Hello, I'm an automated assistant calling on behalf of a customer. They need ${testsOnly(session.request)}.`;
       appendTwilioTurn(session, "agent", opening);
-      return gatherResponse(request, session, opening);
+      return sent(session, turnStart, gatherResponse(request, session, opening));
     }
 
     const speechResult = String((await request.formData()).get("SpeechResult") ?? "").trim();
     if (speechResult) appendTwilioTurn(session, "business", speechResult);
 
     const businessTurns = session.transcript.filter((turn) => turn.speaker === "business").length;
+    const turnIndex = Math.max(0, session.transcript.length - 1);
     const quote = await extractQuote(request, session);
-    if (businessTurns >= MAX_BUSINESS_TURNS) return endCall(request, session);
+    if (businessTurns >= MAX_BUSINESS_TURNS) return sent(session, turnStart, await endCall(request, session));
 
-    const question = await nextClarification(session.transcript, quote);
-    if (!question) return endCall(request, session);
+    const question = await timed(session.callId, "phone", turnIndex, "decide", () => nextClarification(session.transcript, quote));
+    record(session.callId, "phone", turnIndex, "agent_think", performance.now() - turnStart);
+    if (!question) return sent(session, turnStart, await endCall(request, session));
 
     appendTwilioTurn(session, "agent", question);
-    return gatherResponse(request, session, question);
+    return sent(session, turnStart, gatherResponse(request, session, question));
   } catch (error) {
     console.error("Twilio turn failed:", error);
     const response = new twilio.twiml.VoiceResponse();
