@@ -50,7 +50,7 @@ export function record(callId: string, mode: CallMode, turnIndex: number, stage:
   const all = samples();
   all.push(sample);
   if (all.length > MAX_SAMPLES) all.splice(0, all.length - MAX_SAMPLES);
-  console.info("[latency]", JSON.stringify(sample));
+  if (!process.env.VITEST) console.info("[latency]", JSON.stringify(sample));
   return sample.ms;
 }
 
