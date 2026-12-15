@@ -105,9 +105,9 @@ before the lab's next reply. Details: [eval/RESULTS.md](eval/RESULTS.md).
 
 | | Before | After |
 |---|---|---|
-| Correct all-in price | 18 / 24 | 21, 17, 20 / 24 over three runs |
-| Wrong number shown | 3 | **0 in all 72 calls** |
-| No number | 3 | 3, 7, 4 |
+| Correct all-in price | 18 / 24 | 21, 17, 20, 19 / 24 over four runs |
+| Wrong number shown | 3 | **0 in all 96 calls** |
+| No number | 3 | 3, 7, 4, 5 |
 
 The three wrong numbers each had a cause, now each a unit test built from the lab's own words: an extra said in passing
 ("home collection is 100 extra") that the model dropped; "CBC and lipid profile are 700" summed as 700 + 700; and a

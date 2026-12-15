@@ -460,3 +460,31 @@ describe("eval run 3 misses, 15 Dec", () => {
     expect(allIn).toBe(600);
   });
 });
+
+describe("eval run 4 misses, 15 Dec", () => {
+  it('Sanjeevani: "no extra charges for consumables" means included', () => {
+    const { quote, allIn } = run(
+      [
+        ["business", "The CBC and lipid profile together will cost Rs. 750. That's all inclusive, home collection and GST both."],
+        ["agent", "Does the 750 cover registration and handling?"],
+        ["business", "It includes everything you need for the tests, no extra charges for consumables."],
+        ["agent", "And the report?"],
+        ["business", "The 750 rupees includes the digital report delivery via WhatsApp."],
+      ],
+      { basePrice: 750, inclusions: { homeCollection: true, gst: true, reportDelivery: true, consumables: false } }
+    );
+    expect(quote.inclusions.consumables).toBe(true);
+    expect(allIn).toBe(750);
+  });
+
+  it('HealthFirst: "it\'s just 450, only for the tests" answers registration and handling', () => {
+    const { quote } = run(
+      [
+        ["agent", "Are registration and handling inside the 450?"],
+        ["business", "It's just 450, only for the tests."],
+      ],
+      { basePrice: 450 }
+    );
+    expect(quote.inclusions.consumables).toBe(true);
+  });
+});

@@ -44,13 +44,17 @@ The misses above were fixed and the eval re-run twice (all 24 calls each, same r
 | 1 (this file) | c21502a | 21 / 24 | 0 | 3 (MedPoint ×3) |
 | 2 | e79e92b | 17 / 24 | 0 | 7 (HealthFirst ×2, Apex ×2, MedPoint ×3) |
 | 3 | 7d17496 | 20 / 24 | 0 | 4 (MedPoint ×3, Wellness ×1) |
+| 4 | a7b100e | 19 / 24 | 0 | 5 (MedPoint ×3, Sanjeevani ×1, HealthFirst ×1) |
 
-**0 wrong prices in 72 calls after the fixes.** Run 2's seven misses each had a cause, now a unit test from the lab's
+**0 wrong prices in 96 calls after the fixes.** Run 2's seven misses each had a cause, now a unit test from the lab's
 own words: an amount said in words ("one hundred rupees extra"), a misheard test name ("Lithida profile is 600"),
 a single price not marked as the total, "the 450 includes everything" not read as an answer, the agent asking two
 questions at once, and a stated final price (₹1,210) whose extras the model also listed. That last one would have
 shown ₹1,530 once the others were fixed; a stated final price now absorbs the extras it names.
-MedPoint, the lab that asks about a prescription before it quotes, is the open case.
+Run 4's Sanjeevani and HealthFirst misses were phrasing ("no extra charges for consumables",
+"it's just 450, only for the tests"), now tests. MedPoint is the open case: it states "Total, 1,210" after naming the ₹200 consultation
+and ₹120 home collection separately, and nothing in the call proves whether the total contains them, so Kitna shows no number.
+The fix is for the agent to ask, not for the server to guess. Thinking time in run 4: 1.78 s p50, 2.40 s p95.
 
 ## Latency in this run
 

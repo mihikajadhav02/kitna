@@ -103,7 +103,8 @@ export function answerSaysServiceIsExtra(text: string, field: InclusionKey): boo
   if (parts.length > 1) return parts.some((part) => answerSaysServiceIsExtra(part, field));
   text = parts[0] ?? text;
   const service = servicePattern(field);
-  const explicitExtra = "(?:extra|not included|additional|separate|chargeable|excluded)";
+  // "no extra charges" says the opposite of extra.
+  const explicitExtra = "(?<!\\bno\\s)(?<!\\bnot\\s)(?<!\\bwithout\\s)(?<!\\bany\\s)(?:extra|additional|separate|chargeable)|not included|excluded";
   const hasCharge = "(?:₹|rs\\.?|rupees?)\\s*\\d+|\\d+\\s*(?:₹|rs\\.?|rupees?)|\\d+\\s*%";
   const near = (what: string) =>
     new RegExp(`(?:${service}).{0,50}(?:${what})|(?:${what}).{0,50}(?:${service})`, "i").test(text);
@@ -116,7 +117,7 @@ export function answerImpliesServiceIncluded(text: string, field: InclusionKey) 
   if (/\b(?:all[ -]?inclusive|no (?:extra|additional) charges?|no charge|nothing extra|that'?s all|(?:includes|covers|cover) (?:everything|it all)|everything is (?:included|covered))\b/i.test(text)) {
     return true;
   }
-  if (/\b(?:it'?s|that'?s|just)?\s*₹?\s*\d+(?:\.\d+)?\s*(?:rupees?)?\s+only\b/i.test(text)) {
+  if (/\b(?:it'?s|that'?s|just)?\s*₹?\s*\d+(?:\.\d+)?\s*(?:rupees?)?,?\s+only\b/i.test(text)) {
     return true;
   }
   // Naming how it is delivered ("reports come on WhatsApp") with no charge confirms it.
