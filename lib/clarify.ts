@@ -47,6 +47,23 @@ export function fieldAskedByQuestion(text: string): InclusionField | null {
   return null;
 }
 
+/**
+ * The lab asked us something before it will quote ("adult or child?", "do you have a prescription?").
+ * Answer only from the customer's request, and say plainly what we don't have. Never invent a detail.
+ */
+export function answerLabQuestion(line: string, request: string): string | null {
+  if (!line.includes("?")) return null;
+  const parts: string[] = [];
+  if (/\b(adult|child|age|how many (?:people|persons|patients))\b/i.test(line)) {
+    const who = /\b(one|two|three|four|five|\d+)\s+(adults?|child(?:ren)?|kids?)\b/i.exec(request);
+    if (who) parts.push(`It's for ${who[1].toLowerCase()} ${who[2].toLowerCase()}.`);
+  }
+  if (/prescription|referral/i.test(line)) {
+    parts.push("I don't have a prescription with me. What is the price without one?");
+  }
+  return parts.length > 0 ? parts.join(" ") : null;
+}
+
 /** Did the provider raise this topic at all? Used to spot what they talked around. */
 const FIELD_MENTION: Record<InclusionField, RegExp> = {
   gst: /\bgst\b|\btax\b/i,

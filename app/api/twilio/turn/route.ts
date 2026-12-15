@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import twilio from "twilio";
-import { nextClarification } from "@/lib/clarify";
+import { answerLabQuestion, nextClarification } from "@/lib/clarify";
 import { emptyQuote, Quote } from "@/lib/quote-schema";
 import { provisionalQuote } from "@/lib/normalize-quote";
 import {
@@ -139,11 +139,16 @@ export async function POST(request: Request) {
     const latest = provisionalQuote(session.quote ?? emptyQuote("twilio-phone", "Phone call"), session.transcript);
     const question = await timed(session.callId, "phone", turnIndex, "decide", () => nextClarification(session.transcript, latest));
     record(session.callId, "phone", turnIndex, "agent_think", performance.now() - turnStart);
-    if (!question) return sent(session, turnStart, endCall(request, session));
+
+    // A lab that asks "adult or child?" will not quote until it hears back.
+    const reply = speechResult ? answerLabQuestion(speechResult, session.request) : null;
+    const followUp = question ?? (reply && latest.basePrice === null && !/price/i.test(reply) ? "What would the total be?" : null);
+    if (!reply && !followUp) return sent(session, turnStart, endCall(request, session));
+    const line = [reply, followUp].filter(Boolean).join(" ");
 
     extractAfterResponse(request, session);
-    appendTwilioTurn(session, "agent", question);
-    return sent(session, turnStart, gatherResponse(request, session, question));
+    appendTwilioTurn(session, "agent", line);
+    return sent(session, turnStart, gatherResponse(request, session, line));
   } catch (error) {
     console.error("Twilio turn failed:", error);
     const response = new twilio.twiml.VoiceResponse();

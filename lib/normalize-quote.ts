@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Quote } from "@/lib/quote-schema";
+import { inclusionForLabel, Quote } from "@/lib/quote-schema";
 import { fieldAskedByQuestion, type InclusionField, type TranscriptTurn } from "@/lib/clarify";
 
 /** What the extraction model returns, before the server's own rules run. */
@@ -26,14 +26,6 @@ export type ExtractedFields = z.infer<typeof ExtractedFields>;
  * question was asking, the answer would be filed against the wrong inclusion.
  */
 type InclusionKey = InclusionField;
-
-function inclusionForLabel(label: string): InclusionKey | null {
-  if (/\bgst\b/i.test(label)) return "gst";
-  if (/home.*collection|collection.*home/i.test(label)) return "homeCollection";
-  if (/report|courier/i.test(label)) return "reportDelivery";
-  if (/consumable|registration|handling/i.test(label)) return "consumables";
-  return null;
-}
 
 function serviceIsIncluded(text: string, field: InclusionKey) {
   const service =
@@ -101,6 +93,32 @@ export function settleFromAnswer(answer: string, field: InclusionKey): boolean |
 
 type Turn = Pick<TranscriptTurn, "speaker" | "text" | "turnIndex">;
 
+const FIELD_LABEL = { homeCollection: "home collection", reportDelivery: "report", consumables: "registration and handling" } as const;
+
+/** The amount the lab put on an extra in this line: "home collection is 100 extra" → 100. */
+export function statedCharge(line: string, field: keyof typeof FIELD_LABEL) {
+  for (const sentence of line.split(/(?<=[.!?])\s+|\s+but\s+/i)) {
+    if (!answerSaysServiceIsExtra(sentence, field)) continue;
+    const match = new RegExp(`(?:${servicePattern(field)})[^.?!]{0,40}?(\\d[\\d,]*)`, "i").exec(sentence);
+    if (match) return Number(match[match.length - 1].replace(/,/g, ""));
+  }
+  return null;
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Did the lab put this price on this test? "CBC is 350, lipid profile is 600" prices both;
+ * "CBC and lipid profile are 700" prices neither on its own, so 700 + 700 is never summed.
+ */
+function pricedByName(item: { test: string; price: number }, others: string[], lines: string[]) {
+  const pattern = new RegExp(`${escape(item.test)}([^\\d]{0,30}?)${item.price}(?!\\d)`, "i");
+  return lines.some((line) => {
+    const match = pattern.exec(line.replace(/(\d),(\d)/g, "$1$2"));
+    return match !== null && !others.some((other) => match[1].toLowerCase().includes(other.toLowerCase()));
+  });
+}
+
 /**
  * Settle each inclusion from what the lab actually said: things it volunteered as included,
  * its direct answer to the question about each item (a dodge stays unknown), priced extras,
@@ -122,6 +140,13 @@ export function settleInclusions(
   for (const line of businessLines) {
     (["gst", "homeCollection", "reportDelivery", "consumables"] as const).forEach((field) => {
       if (serviceIsIncluded(line, field)) inclusions[field] = true;
+    });
+  }
+
+  // "…home collection is 100 extra" said in passing settles it, asked about or not.
+  for (const line of businessLines) {
+    (["homeCollection", "reportDelivery", "consumables"] as const).forEach((field) => {
+      if (answerSaysServiceIsExtra(line, field)) inclusions[field] = false;
     });
   }
 
@@ -161,19 +186,39 @@ export function normalizeExtraction(
   providerId: string,
   providerName: string
 ): Quote {
-  // A per-test provider can explicitly state every requested rate without
-  // volunteering their sum. Adding only those disclosed line items is
-  // deterministic arithmetic, not an invented price.
+  const businessLines = transcript.filter((turn) => turn.speaker === "business").map((turn) => turn.text);
+
+  // A service the model filed as a "test" (home collection: 100) is an extra, not part of the test total.
+  const isService = (label: string) => {
+    const field = inclusionForLabel(label);
+    return field !== null && field !== "gst";
+  };
+  const tests = extracted.lineItems.filter((item) => !isService(item.test));
+  const serviceExtras = extracted.lineItems
+    .filter((item) => isService(item.test))
+    .map((item) => ({ label: item.test, amount: item.price }));
+
+  // A per-test provider can state every requested rate without volunteering their sum. Adding
+  // them is arithmetic, not invention, but only when the lab really said each price.
+  const priced = tests.filter((item): item is { test: string; price: number } => item.price !== null);
   const lineItemTotal =
-    extracted.lineItems.length > 0 &&
-    extracted.lineItems.every((item) => item.price !== null)
-      ? extracted.lineItems.reduce((total, item) => total + (item.price ?? 0), 0)
+    tests.length > 0 &&
+    priced.length === tests.length &&
+    priced.every((item) => pricedByName(item, tests.map((t) => t.test).filter((t) => t !== item.test), businessLines))
+      ? priced.reduce((total, item) => total + item.price, 0)
       : null;
   const basePrice = lineItemTotal ?? extracted.basePrice;
   const unit = lineItemTotal === null ? extracted.unit : "total";
 
-  const extras = extracted.extras.filter((extra) => !/\bgst\b/i.test(extra.label));
-  const { inclusions, inclusionAnswers } = settleInclusions(extracted.inclusions, transcript, extracted.extras);
+  const extras = [...extracted.extras, ...serviceExtras].filter((extra) => !/\bgst\b/i.test(extra.label));
+  const { inclusions, inclusionAnswers } = settleInclusions(extracted.inclusions, transcript, extras);
+
+  // An extra the lab priced out loud but the model left out.
+  for (const field of ["homeCollection", "reportDelivery", "consumables"] as const) {
+    if (inclusions[field] !== false || extras.some((extra) => inclusionForLabel(extra.label) === field)) continue;
+    const amount = businessLines.map((line) => statedCharge(line, field)).find((n) => n !== null);
+    if (amount !== undefined) extras.push({ label: FIELD_LABEL[field], amount });
+  }
 
   const unansweredQuestions = [
     ...new Set([
@@ -190,6 +235,7 @@ export function normalizeExtraction(
     unit,
     inclusions,
     extras,
+    lineItems: tests,
     unansweredQuestions,
   };
   const quote = Quote.parse({

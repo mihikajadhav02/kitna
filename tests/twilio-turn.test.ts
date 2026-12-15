@@ -65,6 +65,13 @@ describe("phone turn", () => {
     }
   });
 
+  it("answers the lab's question before asking its own", async () => {
+    createTwilioCallSession("c5", "Price for a CBC and a lipid profile for one adult.");
+    await turn("c5");
+    const reply = await (await turn("c5", "Hanji, is this for an adult or a child? Do you have a prescription?")).text();
+    expect(reply).toContain("It's for one adult. I don't have a prescription with me. What is the price without one?");
+  });
+
   it("marks the call complete only after the final extraction", async () => {
     createTwilioCallSession("c3", "CBC");
     await turn("c3");

@@ -101,3 +101,32 @@ describe("ground truth stays private", () => {
     for (const lab of BUSINESSES) expect(lab.priceStructure).toHaveProperty("trueAllIn");
   });
 });
+
+import { answerLabQuestion } from "@/lib/clarify";
+
+describe("answering the lab's own questions", () => {
+  const request = "Price for a CBC and a lipid profile for one adult.";
+
+  it("adult or child comes from the request", () => {
+    expect(answerLabQuestion("Hanji, is this for an adult or a child?", request)).toBe("It's for one adult.");
+    expect(answerLabQuestion("For how many people?", "Thyroid panel for two adults.")).toBe("It's for two adults.");
+  });
+
+  it("a prescription we don't have is said honestly, and asks for that price", () => {
+    expect(answerLabQuestion("Do you have a doctor's prescription?", request)).toBe(
+      "I don't have a prescription with me. What is the price without one?"
+    );
+  });
+
+  it("both in one line", () => {
+    expect(answerLabQuestion("Is it for an adult or a child, and do you have a prescription?", request)).toBe(
+      "It's for one adult. I don't have a prescription with me. What is the price without one?"
+    );
+  });
+
+  it("a statement, or a question we can't answer from the request, gets nothing", () => {
+    expect(answerLabQuestion("GST is included.", request)).toBeNull();
+    expect(answerLabQuestion("Shall I book a slot for tomorrow?", request)).toBeNull();
+    expect(answerLabQuestion("Is this for an adult or a child?", "CBC and lipid profile")).toBeNull();
+  });
+});

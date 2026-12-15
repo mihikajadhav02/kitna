@@ -232,3 +232,91 @@ describe("provisional quote: the agent's next question cannot wait for extractio
     expect(quote.inclusions.homeCollection).toBe(false);
   });
 });
+
+describe("eval misses, 15 Dec (lab lines copied from eval/runs.json)", () => {
+  const apex: Line[] = [
+    ["agent", "Hello, I'm an automated assistant calling on behalf of a customer. They need a CBC and a lipid profile for one adult."],
+    ["business", "CBC is 350, lipid profile is 600, home collection is 100 extra."],
+    ["agent", "You said 350 and 600, does that include GST?"],
+    ["business", "Yes, GST is included in those prices."],
+    ["agent", "Is the report included in those prices?"],
+    ["business", "The report is included in those prices."],
+    ["agent", "Are registration and handling included as well?"],
+    ["business", "Yes, those prices cover all necessary consumables for the tests."],
+  ];
+
+  it("Apex: an extra stated in passing counts even when the model drops it (was 950, truth 1050)", () => {
+    const { quote, allIn } = run(apex, {
+      basePrice: 950,
+      lineItems: [{ test: "CBC", price: 350 }, { test: "lipid profile", price: 600 }],
+      inclusions: { homeCollection: true, gst: true, reportDelivery: true, consumables: true },
+    });
+    expect(quote.inclusions.homeCollection).toBe(false);
+    expect(quote.extras).toEqual([{ label: "home collection", amount: 100 }]);
+    expect(allIn).toBe(1050);
+  });
+
+  it("Apex: a service filed as a test is an extra, not part of the test total", () => {
+    const { quote, allIn } = run(apex, {
+      basePrice: 1050,
+      lineItems: [{ test: "CBC", price: 350 }, { test: "lipid profile", price: 600 }, { test: "home collection", price: 100 }],
+      inclusions: { homeCollection: true, gst: true, reportDelivery: true, consumables: true },
+    });
+    expect(quote.basePrice).toBe(950);
+    expect(quote.inclusions.homeCollection).toBe(false);
+    expect(allIn).toBe(1050);
+  });
+
+  it("Wellness: one '700 for both' is not two 700s (was 1400, truth 700)", () => {
+    const { quote, allIn } = run(
+      [
+        ["business", "The CBC and lipid profile are 700 rupees. But our complete health package at just 1499 covers 60 tests."],
+        ["agent", "Does the 700 include GST?"],
+        ["business", "Yes, the 700 rupees includes GST."],
+        ["agent", "Is home collection part of the 700?"],
+        ["business", "Yes, home collection is free with that 700 rupee price."],
+        ["agent", "And the report?"],
+        ["business", "Yes, the 700 rupees includes report delivery."],
+        ["agent", "Are registration and handling included in the 700?"],
+        ["business", "Yes, the 700 rupees covers consumables."],
+      ],
+      {
+        basePrice: 700,
+        lineItems: [{ test: "CBC", price: 700 }, { test: "Lipid Profile", price: 700 }],
+        inclusions: { homeCollection: true, gst: true, reportDelivery: true, consumables: true },
+      }
+    );
+    expect(quote.basePrice).toBe(700);
+    expect(allIn).toBe(700);
+  });
+
+  it("HealthFirst still finds every extra (767)", () => {
+    const { allIn } = run(
+      [
+        ["business", "The total is 450 rupees."],
+        ["agent", "Does the 450 include GST?"],
+        ["business", "GST is extra. 18% G."],
+        ["agent", "Is home collection in the 450?"],
+        ["business", "Home collection is 150 extra, but that's waived for bookings above 2,000 G."],
+        ["agent", "Is the report included?"],
+        ["business", "Digital report is free, but the physical copy courier is 50 rupees extra, so 450 only for the tests."],
+        ["agent", "Are registration and handling inside the 450?"],
+        ["business", "Hanji, that's 450 only."],
+      ],
+      {
+        basePrice: 450,
+        extras: [{ label: "home collection", amount: 150 }, { label: "physical copy courier", amount: 50 }],
+        inclusions: { homeCollection: false, gst: false, reportDelivery: false, consumables: true },
+      }
+    );
+    expect(allIn).toBe(767);
+  });
+
+  it("an extra with no stated amount gives no all-in number rather than a low one", () => {
+    const { allIn } = run([["business", "750 total. Home collection is extra."]], {
+      basePrice: 750,
+      inclusions: { homeCollection: null, gst: true, reportDelivery: true, consumables: true },
+    });
+    expect(allIn).toBeNull();
+  });
+});

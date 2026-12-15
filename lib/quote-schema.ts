@@ -169,6 +169,15 @@ const GST_RATE = 0.18;
  * the honest behaviour and should be surfaced in the UI as "incomplete",
  * not silently filled in.
  */
+/** Which inclusion a charge's label is about, e.g. "physical copy courier" → reportDelivery. */
+export function inclusionForLabel(label: string): keyof Inclusions | null {
+  if (/\bgst\b/i.test(label)) return "gst";
+  if (/home.*collection|collection.*home/i.test(label)) return "homeCollection";
+  if (/report|courier/i.test(label)) return "reportDelivery";
+  if (/consumable|registration|handling/i.test(label)) return "consumables";
+  return null;
+}
+
 export function computeAllIn(
   q: Quote,
   opts: { testCount?: number } = {}
@@ -205,6 +214,14 @@ export function computeAllIn(
     }
     total += e.amount;
     assumptions.push(`+ ₹${e.amount} ${e.label}.`);
+  }
+
+  // Something stated as extra but never priced cannot be added, and leaving it out would understate the total.
+  const unpriced = (["homeCollection", "reportDelivery", "consumables"] as const).filter(
+    (k) => q.inclusions[k] === false && !q.extras.some((e) => inclusionForLabel(e.label) === k)
+  );
+  if (unpriced.length > 0) {
+    return { allInPrice: null, assumptions: [`Extra but never priced: ${unpriced.join(", ")}.`] };
   }
 
   // GST
