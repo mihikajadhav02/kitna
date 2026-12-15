@@ -35,6 +35,23 @@ the agent also priced the ₹50 courier, which the scorer accepts in the total (
 The agent's reply rule listened for "prescription", not "prescribed", so it never answered and the lab never gave a price.
 Fixed after this run (lib/clarify.ts, with this exact line as a test); not yet re-measured.
 
+## Later runs, same day
+
+The misses above were fixed and the eval re-run twice (all 24 calls each, same request):
+
+| Run | Commit | Correct | Wrong number | No number |
+|---|---|---|---|---|
+| 1 (this file) | c21502a | 21 / 24 | 0 | 3 (MedPoint ×3) |
+| 2 | e79e92b | 17 / 24 | 0 | 7 (HealthFirst ×2, Apex ×2, MedPoint ×3) |
+| 3 | 7d17496 | 20 / 24 | 0 | 4 (MedPoint ×3, Wellness ×1) |
+
+**0 wrong prices in 72 calls after the fixes.** Run 2's seven misses each had a cause, now a unit test from the lab's
+own words: an amount said in words ("one hundred rupees extra"), a misheard test name ("Lithida profile is 600"),
+a single price not marked as the total, "the 450 includes everything" not read as an answer, the agent asking two
+questions at once, and a stated final price (₹1,210) whose extras the model also listed. That last one would have
+shown ₹1,530 once the others were fixed; a stated final price now absorbs the extras it names.
+MedPoint, the lab that asks about a prescription before it quotes, is the open case.
+
 ## Latency in this run
 
 | Stage | Samples | p50 | p95 | Before p50 | Before p95 |

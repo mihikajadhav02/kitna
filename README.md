@@ -105,14 +105,13 @@ before the lab's next reply. Details: [eval/RESULTS.md](eval/RESULTS.md).
 
 | | Before | After |
 |---|---|---|
-| Correct all-in price | 18 / 24 | **21 / 24** |
-| Wrong number shown | 3 | **0** |
-| No number | 3 | 3 |
+| Correct all-in price | 18 / 24 | 21, 17, 20 / 24 over three runs |
+| Wrong number shown | 3 | **0 in all 72 calls** |
+| No number | 3 | 3, 7, 4 |
 
 The three wrong numbers each had a cause, now each a unit test built from the lab's own words: an extra said in passing
 ("home collection is 100 extra") that the model dropped; "CBC and lipid profile are 700" summed as 700 + 700; and a
-service filed as a test. The three "no number" calls are one lab that asks whether the tests were prescribed before it
-quotes; the agent now answers that, not yet re-measured. See [eval/RESULTS-before.md](eval/RESULTS-before.md) and [eval/RESULTS.md](eval/RESULTS.md).
+service filed as a test. Every later miss is a "no number", never a wrong one; MedPoint, which asks about a prescription before it quotes, is the open case. See [eval/RESULTS-before.md](eval/RESULTS-before.md) and [eval/RESULTS.md](eval/RESULTS.md).
 
 ## Code map
 
