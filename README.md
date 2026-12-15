@@ -79,6 +79,8 @@ Every turn is timed per stage. Open `/latency` while calls run to see p50, p95 a
 | `caller_turn` | Phone: our reply leaving to the next webhook. Covers Twilio speaking our line, the caller answering, end-of-speech detection and Twilio's recognition |
 | `lab_reply`, `agent_tts` | Simulated lab's reply (stands in for a person) and the agent's voice |
 
+To measure: start the server, then `npm run latency -- http://localhost:<port> 3` runs 12 simulated calls (every persona at least once) and prints the table.
+
 Results: not recorded yet.
 
 ## Code map

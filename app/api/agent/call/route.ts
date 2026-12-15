@@ -118,6 +118,8 @@ async function runCall(
   origin?: string
 ): Promise<CallResult> {
   if (!origin) throw new Error("Call origin is unavailable.");
+  // One orchestrated run shares a callId across labs; latency counts each lab call separately.
+  const sampleId = `${callId}:${businessId}`;
   const transcript: TranscriptTurn[] = [];
   let nextMessage = `Hello, I'm an automated assistant calling on behalf of a customer. They need ${testsOnly(customerRequest)}.`;
   let quote = emptyQuote(
@@ -135,14 +137,14 @@ async function runCall(
     const agentTurnIndex = transcript.length;
     const agentAudio =
       businessId === liveAudioBusinessId
-        ? await timed(callId, "simulated", agentTurnIndex, "agent_tts", () => synthesizeAgentLine(nextMessage))
+        ? await timed(sampleId, "simulated", agentTurnIndex, "agent_tts", () => synthesizeAgentLine(nextMessage))
         : undefined;
     if (agentAudio) {
       storeTurnAudio(callId, businessId, agentTurnIndex, agentAudio);
     }
     addTurn(transcript, "agent", nextMessage, Boolean(agentAudio), onTurn);
     const business = BusinessResponseSchema.parse(
-      await timed(callId, "simulated", agentTurnIndex, "lab_reply", () => postJson(
+      await timed(sampleId, "simulated", agentTurnIndex, "lab_reply", () => postJson(
         `${origin}/api/business/${encodeURIComponent(businessId)}`,
         {
           history: transcript.map((turn) => ({
@@ -160,13 +162,13 @@ async function runCall(
     // The agent's turn starts here: the lab has finished speaking.
     const businessTurnIndex = transcript.length;
     const thinkStart = performance.now();
-    const businessText = await timed(callId, "simulated", businessTurnIndex, "stt", () => transcribe(business.audioBase64));
+    const businessText = await timed(sampleId, "simulated", businessTurnIndex, "stt", () => transcribe(business.audioBase64));
     modelCalls += 1;
     storeTurnAudio(callId, businessId, businessTurnIndex, businessAudio);
     addTurn(transcript, "business", businessText, true, onTurn);
 
     quote = Quote.parse(
-      await timed(callId, "simulated", businessTurnIndex, "extract", () =>
+      await timed(sampleId, "simulated", businessTurnIndex, "extract", () =>
         postJson(`${origin}/api/extract`, {
           transcript,
           providerId: businessId,
@@ -177,12 +179,12 @@ async function runCall(
     modelCalls += 1;
 
     if (cannotHelp(businessText)) {
-      record(callId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
+      record(sampleId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
       break;
     }
 
-    const question = await timed(callId, "simulated", businessTurnIndex, "decide", () => nextClarification(transcript, quote));
-    record(callId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
+    const question = await timed(sampleId, "simulated", businessTurnIndex, "decide", () => nextClarification(transcript, quote));
+    record(sampleId, "simulated", businessTurnIndex, "agent_think", performance.now() - thinkStart);
     modelCalls += 1;
     if (!question) break;
     nextMessage = question;
