@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kitna: a voice agent that phones labs for comparable price quotes
 
-## Getting Started
+**1st Place, OpenAI × Glbxtnt Independence Day AI Hackathon (15 August 2026)** · [Live demo](https://kitna-flax.vercel.app)
 
-First, run the development server:
+"Kitna?" ("How much?") is the question everyone in India asks before a blood test, and every lab answers it differently: one quotes per test, one bundles, one hides GST, one says "home collection is extra" only if you ask. Kitna calls the labs for you, asks the follow-up questions a careful person would, and puts every answer into one table you can actually compare.
+
+In the app the product is called **Quotient**. Nothing is booked or paid: the agent only gathers prices.
+
+## What it does
+
+1. You type a request, e.g. *"Price for a CBC and a lipid profile for one adult"*, and pick up to five labs.
+2. Kitna calls them in parallel. Each call streams to the page as it happens (Server-Sent Events): transcript lines, audio for every turn, and the quote filling in.
+3. After every turn the agent re-extracts a **structured quote** and decides what to ask next: GST, home collection, report delivery, consumables. It probes only what the lab has not already answered, and never asks the same thing twice.
+4. The result is one comparison table. Every number links back to the exact line the lab said, with audio replay.
+
+## Two ways to call
+
+| Mode | What happens | Built with |
+|---|---|---|
+| **Real phone call** | Kitna dials a real number over the phone network. Each turn is a Twilio speech `<Gather>`; the caller's reply comes back as text, the agent extracts the quote and speaks its next question. Capped at 8 turns, with a spoken goodbye and hang-up if a turn fails. | Twilio Programmable Voice (TwiML), OpenAI |
+| **Simulated labs** | Eight lab personas, each played by an LLM with its own pricing rules and voice, so the agent can be tested against hard conversations without calling anyone. The agent hears them as audio and transcribes it, like a real call. | OpenAI (`gpt-4o-mini`, `gpt-4o-mini-transcribe`, `gpt-4o-mini-tts`), Sarvam AI (`bulbul:v3`) voices |
+
+The eight personas are the test suite for the conversation. Each one also carries the true price, which is never shown to the agent, so its extraction can be checked:
+
+| Persona | What it tests |
+|---|---|
+| Straightforward | The happy path: a clear total with inclusions. |
+| Bundler | Quotes ₹450, the cheapest number on the table, but the true all-in price is ₹826. Only the agent's follow-up questions surface the difference. |
+| Evasive | Won't give a number. The agent must mark the quote incomplete and **never invent a price**. |
+| Counter-questioner | Takes control of the call and asks the agent questions back. The agent has to answer, not just ask. |
+| Dead end | Closed, or the security guard picks up. The agent must end politely and mark the lab unreachable. |
+| Per-test quoter | Quotes per test, so prices must be multiplied and summed. |
+| Upseller | Pushes a bigger package. The agent keeps to the requested tests and records the offer as a condition. |
+| Conditional pricer | "₹X, but only if…". The agent records a contingent price instead of presenting one rate as firm. |
+
+## The quote: honest by design
+
+Every lab's answer is forced into one schema ([`lib/quote-schema.ts`](lib/quote-schema.ts), Zod-validated):
+
+- **`null` means "we asked and did not get a usable answer"**, never zero and never a guess. Each inclusion (GST, home collection, reports, consumables) is yes / no / unknown.
+- **Status:** `quoted`, `partial` (a number, but key inclusions unknown), `no_quote`, or `unreachable`.
+- **Price unit:** total, per test, per visit or per item, so per-test prices are summed correctly.
+- **Provenance:** every field carries the verbatim transcript line it came from and its turn number, for audio replay.
+- **Dodged questions are recorded and shown**, never hidden.
+
+## Guardrails
+
+- A budget of 25 model calls per simulated call (at most five full exchanges), and 8 turns on a real phone call.
+- If the model is unavailable or returns something unusable, the next question falls back to a rule that still responds to what the lab said, never to a fixed script.
+- If a Sarvam voice fails, the persona falls back to an OpenAI voice.
+- `DEMO_MODE=1` replays recorded calls, so the demo works with no API keys and no network.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Environment variables (put them in `.env.local`, never commit them):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Needed for |
+|---|---|
+| `OPENAI_API_KEY` | The agent, transcription, extraction and persona voices |
+| `SARVAM_API_KEY` | Optional: Indian-English voices for some personas |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_TO_NUMBER` | Real phone calls |
+| `PUBLIC_URL` | A public HTTPS address for Twilio's webhooks (e.g. an ngrok tunnel) |
+| `DEMO_MODE=1` | Replay the recorded demo calls instead of calling |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Code map
 
-## Learn More
+| Path | What it does |
+|---|---|
+| `app/api/twilio/start` | Starts a real call through Twilio |
+| `app/api/twilio/turn` | One call turn: take the caller's speech, re-extract the quote, ask the next question or hang up |
+| `app/api/orchestrate` | Runs up to five calls in parallel and streams events to the page |
+| `app/api/agent/call` | The agent's side of a simulated call: speak, listen, transcribe, decide |
+| `app/api/business/[id]` | A simulated lab persona: an LLM reply, voiced with Sarvam or OpenAI |
+| `app/api/extract` | Transcript → structured quote (JSON output, validated) |
+| `lib/clarify.ts` | Which inclusion to probe next, and the fallback when the model is down |
+| `lib/quote-schema.ts` | The quote schema everything is compared in |
 
-To learn more about Next.js, take a look at the following resources:
+## Limitations and next steps
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Calls run through Twilio speech `<Gather>` turns, not a streaming audio pipeline. Next: Twilio Media Streams or LiveKit for lower latency and barge-in.
+- No DTMF yet, so an IVR menu ("press 1 for…") ends the call. No retry if a call drops.
+- Per-stage latency is not measured yet.
+- Call state lives in memory, so it resets when the server restarts.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Built by [Mihika Jadhav](https://github.com/mihikajadhav02).
