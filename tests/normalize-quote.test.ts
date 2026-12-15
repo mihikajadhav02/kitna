@@ -1,0 +1,199 @@
+import { describe, expect, it } from "vitest";
+import { normalizeExtraction, type ExtractedFields } from "@/lib/normalize-quote";
+import { computeAllIn } from "@/lib/quote-schema";
+
+// Lab lines below are copied from real simulated calls (server log, 15 Dec 2026).
+// Agent questions use the same wording the agent generates.
+
+type Line = [speaker: "agent" | "business", text: string];
+
+function transcript(lines: Line[]) {
+  return lines.map(([speaker, text], turnIndex) => ({ speaker, text, turnIndex }));
+}
+
+function extracted(over: Partial<ExtractedFields> = {}): ExtractedFields {
+  return {
+    status: "quoted",
+    basePrice: null,
+    unit: "total",
+    inclusions: { homeCollection: null, gst: null, reportDelivery: null, consumables: null },
+    extras: [],
+    lineItems: [],
+    conditions: [],
+    turnaroundHours: null,
+    availability: null,
+    confidence: 1,
+    sourceQuotes: [],
+    unansweredQuestions: [],
+    ...over,
+  };
+}
+
+function run(lines: Line[], over: Partial<ExtractedFields> = {}) {
+  const quote = normalizeExtraction(extracted(over), transcript(lines), "lab", "Lab");
+  return { quote, allIn: computeAllIn(quote).allInPrice };
+}
+
+describe("bundler: the cheapest number on the table is not the cheapest lab", () => {
+  const lines: Line[] = [
+    ["agent", "Hello, I'm an automated assistant calling on behalf of a customer. They need a CBC and a lipid profile for one adult."],
+    ["business", "The price for a CBC and lipid profile is 450 rupees."],
+    ["agent", "Does the 450 include GST?"],
+    ["business", "Haji, GST is extra at 18%."],
+    ["agent", "Is home collection included in the 450?"],
+    ["business", "Hanji, home collection is 150 rupees extra, but that's waived if your total is above 2,000."],
+    ["agent", "And is the report included, or is there a courier charge?"],
+    ["business", "Hanji, the digital report is free, but the physical report courier is 50 rupees extra."],
+  ];
+
+  it("files each extra against the question that unlocked it", () => {
+    const { quote } = run(lines, {
+      basePrice: 450,
+      // the model wrote GST as a ₹18 extra in the real run; the server must not add ₹18
+      extras: [
+        { label: "GST", amount: 18 },
+        { label: "Home collection", amount: 150 },
+        { label: "Physical report courier", amount: 50 },
+      ],
+      inclusions: { homeCollection: null, gst: null, reportDelivery: null, consumables: null },
+    });
+    expect(quote.inclusions.gst).toBe(false);
+    expect(quote.inclusions.homeCollection).toBe(false);
+    expect(quote.extras.map((e) => e.label)).toEqual(["Home collection", "Physical report courier"]);
+  });
+
+  it("all-in is (450 + 150 + 50) × 1.18 = 767, not 450", () => {
+    const { allIn } = run(lines, {
+      basePrice: 450,
+      extras: [
+        { label: "Home collection", amount: 150 },
+        { label: "Physical report courier", amount: 50 },
+      ],
+      inclusions: { homeCollection: false, gst: false, reportDelivery: false, consumables: true },
+    });
+    expect(allIn).toBe(767);
+  });
+});
+
+describe("straightforward lab", () => {
+  it('"includes everything: registration, handling…" means consumables are included', () => {
+    const { quote, allIn } = run(
+      [
+        ["business", "The price for a CBC and lipid profile together is 750 rupees. That's all inclusive, home collection and GST both."],
+        ["agent", "Does the 750 cover the report?"],
+        ["business", "Haan ji, it covers the digital report as well."],
+        ["agent", "Are registration and handling charges included in the 750?"],
+        ["business", "Ji, the 750 rupees includes everything: registration, handling, home collection, GST, and the report."],
+      ],
+      { basePrice: 750, inclusions: { homeCollection: true, gst: true, reportDelivery: true, consumables: null } }
+    );
+    expect(quote.inclusions.consumables).toBe(true);
+    expect(allIn).toBe(750);
+  });
+});
+
+describe("evasive lab: a dodge stays unknown", () => {
+  const lines: Line[] = [
+    ["business", "Hanji, the price depends on the package. You come to the lab and we can discuss it in person."],
+    ["agent", "Is GST included?"],
+    ["business", "All that we will see when you come to the lab, better to discuss it in person."],
+    ["agent", "Is home collection included?"],
+    ["business", "Yes, we offer home collection, but better to discuss the details when you visit the lab."],
+    ["agent", "Is the report included?"],
+    ["business", "Report delivery details can be clarified when you come to the lab."],
+  ];
+
+  it("talking about the report is not the report being included", () => {
+    const { quote } = run(lines, { status: "unreachable", unit: null });
+    expect(quote.inclusions.reportDelivery).toBeNull();
+  });
+
+  it("offering home collection is not home collection being included", () => {
+    const { quote } = run(lines, { status: "unreachable", unit: null });
+    expect(quote.inclusions.homeCollection).toBeNull();
+  });
+
+  it("records every dodged question and gives no all-in price", () => {
+    const { quote, allIn } = run(lines, { status: "unreachable", unit: null });
+    expect(quote.inclusions.gst).toBeNull();
+    expect(quote.unansweredQuestions).toEqual(
+      expect.arrayContaining(["Is GST included?", "Is the report included?"])
+    );
+    expect(allIn).toBeNull();
+    expect(quote.failureReason).toBe("Provider did not give a firm price.");
+  });
+});
+
+describe("counter-questioner", () => {
+  it('"does not cover the report" never marks the report as included', () => {
+    const { quote } = run(
+      [
+        ["business", "Hanji, is this for an adult or a child?"],
+        ["agent", "Is home collection included?"],
+        ["business", "Home collection is an additional charge of 120 rupees."],
+        ["agent", "Does that cover the report as well?"],
+        ["business", "The 120 rupees is only for home collection, it does not cover the report."],
+      ],
+      { status: "no_quote", extras: [{ label: "Home collection", amount: 120 }] }
+    );
+    expect(quote.inclusions.homeCollection).toBe(false);
+    expect(quote.inclusions.reportDelivery).not.toBe(true);
+  });
+});
+
+describe("counter-questioner: a clear answer next to a question back", () => {
+  it('"GST is included, but I need to confirm adult or child" still answers GST', () => {
+    const { quote } = run(
+      [
+        ["business", "Hanji, is this for an adult or a child?"],
+        ["agent", "It's for one adult. Is GST included?"],
+        ["business", "GST is included in the price, but I need to confirm if it's for an adult or a child first."],
+      ],
+      { status: "no_quote" }
+    );
+    expect(quote.inclusions.gst).toBe(true);
+  });
+});
+
+describe("rules that already worked", () => {
+  it('"450 only" in answer to a direct question confirms the item', () => {
+    const { quote } = run(
+      [
+        ["business", "The price for a CBC and lipid profile is 450 rupees."],
+        ["agent", "Are registration and handling charges included?"],
+        ["business", "Hanji, it's 450 only."],
+      ],
+      { basePrice: 450 }
+    );
+    expect(quote.inclusions.consumables).toBe(true);
+  });
+
+  it("sums a per-test quote when every requested test was priced", () => {
+    const { quote } = run(
+      [
+        ["business", "CBC is 350 rupees per test."],
+        ["business", "Lipid profile is 600 rupees per test."],
+      ],
+      { basePrice: 350, unit: "per_test", lineItems: [{ test: "CBC", price: 350 }, { test: "Lipid profile", price: 600 }] }
+    );
+    expect(quote.basePrice).toBe(950);
+    expect(quote.unit).toBe("total");
+  });
+
+  it("does not sum when one test's price is missing", () => {
+    const { quote } = run([["business", "CBC is 350."]], {
+      basePrice: null,
+      unit: "per_test",
+      lineItems: [{ test: "CBC", price: 350 }, { test: "Lipid profile", price: null }],
+    });
+    expect(quote.basePrice).toBeNull();
+  });
+
+  it('"GST is extra" overrides a model that said GST was included', () => {
+    const { quote } = run([["business", "GST is extra at 18%."]], {
+      basePrice: 450,
+      inclusions: { homeCollection: null, gst: true, reportDelivery: null, consumables: null },
+    });
+    expect(quote.inclusions.gst).toBe(false);
+  });
+});

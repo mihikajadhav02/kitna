@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { computeAllIn, emptyQuote, Quote } from "@/lib/quote-schema";
-import {
-  fieldAskedByQuestion,
-  type InclusionField,
-} from "@/lib/clarify";
+import { ExtractedFields, normalizeExtraction } from "@/lib/normalize-quote";
 
 const TranscriptTurnSchema = z.object({
   speaker: z.enum(["agent", "business"]),
@@ -22,79 +19,6 @@ const ChatResponseSchema = z.object({
     z.object({ message: z.object({ content: z.string().nullable() }) })
   ).min(1),
 });
-
-const ExtractedFieldsSchema = Quote.pick({
-  status: true,
-  basePrice: true,
-  unit: true,
-  inclusions: true,
-  extras: true,
-  lineItems: true,
-  conditions: true,
-  turnaroundHours: true,
-  availability: true,
-  confidence: true,
-  sourceQuotes: true,
-  unansweredQuestions: true,
-});
-
-/**
- * Same four fields the agent probes. The question-to-field matcher lives in
- * lib/clarify.ts and is imported rather than re-implemented: the agent now
- * phrases each question freely, so if the two sides disagreed about what a
- * question was asking, the answer would be filed against the wrong inclusion.
- */
-type InclusionKey = InclusionField;
-
-function inclusionForLabel(label: string): InclusionKey | null {
-  if (/\bgst\b/i.test(label)) return "gst";
-  if (/home.*collection|collection.*home/i.test(label)) return "homeCollection";
-  if (/report|courier/i.test(label)) return "reportDelivery";
-  if (/consumable|registration|handling/i.test(label)) return "consumables";
-  return null;
-}
-
-function serviceIsIncluded(text: string, field: InclusionKey) {
-  const service =
-    field === "homeCollection"
-      ? "home.*collection"
-      : field === "reportDelivery"
-      ? "report|courier"
-      : field === "consumables"
-      ? "consumable|registration|handling"
-      : "gst";
-  return new RegExp(
-    "(?:" + service + ").{0,50}(?:included|free|no charge)|(?:included|free|no charge).{0,50}(?:" + service + ")",
-    "i"
-  ).test(text);
-}
-
-function servicePattern(field: InclusionKey) {
-  if (field === "homeCollection") return "(?:home|at home).{0,50}(?:collection|sample|phlebotomist|technician)|(?:collection|sample).{0,50}(?:home|at home)";
-  if (field === "reportDelivery") return "report|courier|whatsapp|email|portal";
-  if (field === "consumables") return "consumable|registration|handling|kit|disposable";
-  return "gst";
-}
-
-function answerSaysServiceIsExtra(text: string, field: InclusionKey) {
-  const service = servicePattern(field);
-  const explicitExtra = "(?:extra|not included|additional|separate|chargeable|excluded)";
-  const hasCharge = "(?:₹|rs\\.?|rupees?)\\s*\\d+|\\d+\\s*(?:₹|rs\\.?|rupees?)|\\d+\\s*%";
-  return new RegExp(
-    `(?:(?:${service}).{0,50}(?:${explicitExtra}|${hasCharge})|(?:${explicitExtra}|${hasCharge}).{0,50}(?:${service}))`,
-    "i"
-  ).test(text);
-}
-
-function answerImpliesServiceIncluded(text: string, field: InclusionKey) {
-  if (/\b(?:all[ -]?inclusive|no (?:extra|additional) charges?|no charge|nothing extra|that'?s all)\b/i.test(text)) {
-    return true;
-  }
-  if (/\b(?:it'?s|that'?s|just)?\s*₹?\s*\d+(?:\.\d+)?\s*(?:rupees?)?\s+only\b/i.test(text)) {
-    return true;
-  }
-  return new RegExp(servicePattern(field), "i").test(text);
-}
 
 export async function POST(request: Request) {
   let providerId = "unknown";
@@ -159,95 +83,15 @@ Record GST only in inclusions.gst. Do not add GST to extras: the server computes
     if (!content) throw new Error("Quote extraction returned no result.");
     console.info("[extract] raw model output:", content);
 
-    let extracted: z.infer<typeof ExtractedFieldsSchema>;
+    let extracted: ExtractedFields;
     try {
-      extracted = ExtractedFieldsSchema.parse(JSON.parse(content));
+      extracted = ExtractedFields.parse(JSON.parse(content));
     } catch (error) {
       console.error("[extract] zod error:", error);
       throw error;
     }
 
-    // A per-test provider can explicitly state every requested rate without
-    // volunteering their sum. Adding only those disclosed line items is
-    // deterministic arithmetic, not an invented price.
-    const lineItemTotal =
-      extracted.lineItems.length > 0 &&
-      extracted.lineItems.every((item) => item.price !== null)
-        ? extracted.lineItems.reduce((total, item) => total + (item.price ?? 0), 0)
-        : null;
-    const basePrice = lineItemTotal ?? extracted.basePrice;
-    const unit = lineItemTotal === null ? extracted.unit : "total";
-
-    const businessLines = transcript
-      .filter((turn) => turn.speaker === "business")
-      .map((turn) => turn.text);
-    const inclusionAnswers = transcript.flatMap((turn, index) => {
-      const field =
-        turn.speaker === "agent" ? fieldAskedByQuestion(turn.text) : null;
-      const answer = transcript[index + 1];
-      return field && answer?.speaker === "business"
-        ? [{ field, question: turn.text, answer: answer.text }]
-        : [];
-    });
-    const inclusions = { ...extracted.inclusions };
-    const extras = extracted.extras.filter((extra) => !/\bgst\b/i.test(extra.label));
-
-    for (const line of businessLines) {
-      (["gst", "homeCollection", "reportDelivery", "consumables"] as const).forEach(
-        (field) => {
-          if (serviceIsIncluded(line, field)) inclusions[field] = true;
-        }
-      );
-    }
-
-    for (const { field, answer } of inclusionAnswers) {
-      if (answerSaysServiceIsExtra(answer, field)) {
-        inclusions[field] = false;
-      } else if (answerImpliesServiceIncluded(answer, field)) {
-        inclusions[field] = true;
-      }
-    }
-
-    for (const extra of extracted.extras) {
-      const field = inclusionForLabel(extra.label);
-      if (field) inclusions[field] = false;
-    }
-
-    const explicitGstExtra = businessLines.some((line) =>
-      /\bgst\b.*\b(extra|18\s*%)/i.test(line)
-    );
-    if (explicitGstExtra) inclusions.gst = false;
-
-    const unansweredQuestions = [
-      ...new Set([
-        ...extracted.unansweredQuestions,
-        ...inclusionAnswers
-          .filter(({ field }) => inclusions[field] === null)
-          .map(({ question }) => question),
-      ]),
-    ];
-
-    const normalized = {
-      ...extracted,
-      basePrice,
-      unit,
-      inclusions,
-      extras,
-      unansweredQuestions,
-    };
-    const quote = Quote.parse({
-      ...normalized,
-      providerId,
-      providerName,
-      currency: "INR",
-      allInPrice: null,
-      allInAssumptions: [],
-      failureReason:
-        basePrice === null &&
-        (extracted.status === "no_quote" || extracted.status === "unreachable")
-          ? "Provider did not give a firm price."
-          : null,
-    });
+    const quote = normalizeExtraction(extracted, transcript, providerId, providerName);
     const { allInPrice, assumptions } = computeAllIn(quote);
     console.info("[extract] final inclusions / all-in assumptions:", {
       inclusions: quote.inclusions,

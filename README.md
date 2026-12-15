@@ -83,6 +83,16 @@ To measure: start the server, then `npm run latency -- http://localhost:<port> 3
 
 Results: not recorded yet.
 
+## Tests
+
+`npm test` runs the unit tests (vitest). They cover everything that does not call a model: the all-in price maths, the rules that settle each inclusion from the lab's own answer, question matching, latency percentiles, and that ground truth never reaches the client. Their lab lines are copied from real simulated calls, including the replies that broke the old rules.
+
+`npm run eval -- http://localhost:<port> 3` calls every simulated lab 3 times with the demo request and scores each final quote against that lab's ground truth. It writes `eval/RESULTS.md`, with the latency of the same run.
+
+- **Correct:** the all-in price matches the lab's real total, or no number when the lab never gave a firm price.
+- **Wrong:** a number that is not the real total. This is the failure that matters, because the table would rank by it.
+- **No number:** the agent could not confirm everything and said so. This is the safe failure.
+
 ## Code map
 
 | Path | What it does |
@@ -95,6 +105,7 @@ Results: not recorded yet.
 | `app/api/extract` | Transcript → structured quote (JSON output, validated) |
 | `lib/clarify.ts` | Which inclusion to probe next, and the fallback when the model is down |
 | `lib/quote-schema.ts` | The quote schema everything is compared in |
+| `lib/normalize-quote.ts` | The server's rules on top of the model's extraction (unit-tested) |
 | `lib/latency.ts` | Per-stage timing and the p50/p95 summary |
 
 ## Limitations and next steps

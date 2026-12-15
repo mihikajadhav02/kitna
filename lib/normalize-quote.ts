@@ -1,0 +1,194 @@
+import { z } from "zod";
+import { Quote } from "@/lib/quote-schema";
+import { fieldAskedByQuestion, type InclusionField, type TranscriptTurn } from "@/lib/clarify";
+
+/** What the extraction model returns, before the server's own rules run. */
+export const ExtractedFields = Quote.pick({
+  status: true,
+  basePrice: true,
+  unit: true,
+  inclusions: true,
+  extras: true,
+  lineItems: true,
+  conditions: true,
+  turnaroundHours: true,
+  availability: true,
+  confidence: true,
+  sourceQuotes: true,
+  unansweredQuestions: true,
+});
+export type ExtractedFields = z.infer<typeof ExtractedFields>;
+
+/**
+ * Same four fields the agent probes. The question-to-field matcher lives in
+ * lib/clarify.ts and is imported rather than re-implemented: the agent now
+ * phrases each question freely, so if the two sides disagreed about what a
+ * question was asking, the answer would be filed against the wrong inclusion.
+ */
+type InclusionKey = InclusionField;
+
+function inclusionForLabel(label: string): InclusionKey | null {
+  if (/\bgst\b/i.test(label)) return "gst";
+  if (/home.*collection|collection.*home/i.test(label)) return "homeCollection";
+  if (/report|courier/i.test(label)) return "reportDelivery";
+  if (/consumable|registration|handling/i.test(label)) return "consumables";
+  return null;
+}
+
+function serviceIsIncluded(text: string, field: InclusionKey) {
+  const service =
+    field === "homeCollection"
+      ? "home.*collection"
+      : field === "reportDelivery"
+      ? "report|courier"
+      : field === "consumables"
+      ? "consumable|registration|handling"
+      : "gst";
+  return new RegExp(
+    "(?:" + service + ").{0,50}(?:included|free|no charge)|(?:included|free|no charge).{0,50}(?:" + service + ")",
+    "i"
+  ).test(text);
+}
+
+function servicePattern(field: InclusionKey) {
+  if (field === "homeCollection") return "(?:home|at home).{0,50}(?:collection|sample|phlebotomist|technician)|(?:collection|sample).{0,50}(?:home|at home)";
+  if (field === "reportDelivery") return "report|courier|whatsapp|email|portal";
+  if (field === "consumables") return "consumable|registration|handling|kit|disposable";
+  return "gst";
+}
+
+/** Words that say a thing is part of the price. A price next to these is the total, not a charge. */
+const INCLUSION_WORDS =
+  /\b(?:includ(?:es|ed|ing)|inclusive|covers?|covered|free|no (?:extra|additional) charges?|no charge|nothing extra)\b/i;
+
+/** The lab talked about the item without answering: "we'll see when you come", "depends". */
+const DODGE =
+  /\b(?:when you (?:come|visit)|visit the lab|in person|will see|discuss|clarif(?:y|ied)|depends|need to confirm|let me (?:check|confirm)|not sure|can'?t say|cannot say)\b/i;
+
+/** "It does not cover the report": says what a charge is not, not whether the item is in the price. */
+const NEGATED_COVERAGE = /\b(?:does ?n[o']t|do ?n[o']t|is ?n[o']t|not)\s+(?:cover|include)/i;
+
+export function answerSaysServiceIsExtra(text: string, field: InclusionKey) {
+  const service = servicePattern(field);
+  const explicitExtra = "(?:extra|not included|additional|separate|chargeable|excluded)";
+  const hasCharge = "(?:₹|rs\\.?|rupees?)\\s*\\d+|\\d+\\s*(?:₹|rs\\.?|rupees?)|\\d+\\s*%";
+  const near = (what: string) =>
+    new RegExp(`(?:${service}).{0,50}(?:${what})|(?:${what}).{0,50}(?:${service})`, "i").test(text);
+  if (near(explicitExtra)) return true;
+  // "750 rupees includes everything: registration, handling…" names a price beside the item, but as the total.
+  return near(hasCharge) && !INCLUSION_WORDS.test(text);
+}
+
+export function answerImpliesServiceIncluded(text: string, field: InclusionKey) {
+  if (/\b(?:all[ -]?inclusive|no (?:extra|additional) charges?|no charge|nothing extra|that'?s all)\b/i.test(text)) {
+    return true;
+  }
+  if (/\b(?:it'?s|that'?s|just)?\s*₹?\s*\d+(?:\.\d+)?\s*(?:rupees?)?\s+only\b/i.test(text)) {
+    return true;
+  }
+  // Naming how it is delivered ("reports come on WhatsApp") with no charge confirms it.
+  return new RegExp(servicePattern(field), "i").test(text);
+}
+
+/** How the lab's direct answer settles an inclusion: false, true, or unknown (null). undefined = no opinion. */
+export function settleFromAnswer(answer: string, field: InclusionKey): boolean | null | undefined {
+  if (answerSaysServiceIsExtra(answer, field)) return false;
+  if (serviceIsIncluded(answer, field)) return true; // "GST is included, but I need to confirm the age" answers GST
+  if (DODGE.test(answer) || NEGATED_COVERAGE.test(answer)) return null;
+  if (answerImpliesServiceIncluded(answer, field)) return true;
+  return undefined;
+}
+
+/**
+ * The server's deterministic rules on top of the model's extraction: sum stated line items,
+ * settle each inclusion from the lab's own answer to the question that asked about it,
+ * and keep GST out of extras. No model calls, so every rule here is unit-tested.
+ */
+export function normalizeExtraction(
+  extracted: ExtractedFields,
+  transcript: Pick<TranscriptTurn, "speaker" | "text" | "turnIndex">[],
+  providerId: string,
+  providerName: string
+): Quote {
+  // A per-test provider can explicitly state every requested rate without
+  // volunteering their sum. Adding only those disclosed line items is
+  // deterministic arithmetic, not an invented price.
+  const lineItemTotal =
+    extracted.lineItems.length > 0 &&
+    extracted.lineItems.every((item) => item.price !== null)
+      ? extracted.lineItems.reduce((total, item) => total + (item.price ?? 0), 0)
+      : null;
+  const basePrice = lineItemTotal ?? extracted.basePrice;
+  const unit = lineItemTotal === null ? extracted.unit : "total";
+
+  const businessLines = transcript
+    .filter((turn) => turn.speaker === "business")
+    .map((turn) => turn.text);
+  const inclusionAnswers = transcript.flatMap((turn, index) => {
+    const field =
+      turn.speaker === "agent" ? fieldAskedByQuestion(turn.text) : null;
+    const answer = transcript[index + 1];
+    return field && answer?.speaker === "business"
+      ? [{ field, question: turn.text, answer: answer.text }]
+      : [];
+  });
+  const inclusions = { ...extracted.inclusions };
+  const extras = extracted.extras.filter((extra) => !/\bgst\b/i.test(extra.label));
+
+  for (const line of businessLines) {
+    (["gst", "homeCollection", "reportDelivery", "consumables"] as const).forEach(
+      (field) => {
+        if (serviceIsIncluded(line, field)) inclusions[field] = true;
+      }
+    );
+  }
+
+  // The lab's direct answer to the question about an item wins, including a dodge:
+  // if they talked around it, it stays unknown even when the model guessed.
+  for (const { field, answer } of inclusionAnswers) {
+    const settled = settleFromAnswer(answer, field);
+    if (settled !== undefined) inclusions[field] = settled;
+  }
+
+  for (const extra of extracted.extras) {
+    const field = inclusionForLabel(extra.label);
+    if (field) inclusions[field] = false;
+  }
+
+  const explicitGstExtra = businessLines.some((line) =>
+    /\bgst\b.*\b(extra|18\s*%)/i.test(line)
+  );
+  if (explicitGstExtra) inclusions.gst = false;
+
+  const unansweredQuestions = [
+    ...new Set([
+      ...extracted.unansweredQuestions,
+      ...inclusionAnswers
+        .filter(({ field }) => inclusions[field] === null)
+        .map(({ question }) => question),
+    ]),
+  ];
+
+  const normalized = {
+    ...extracted,
+    basePrice,
+    unit,
+    inclusions,
+    extras,
+    unansweredQuestions,
+  };
+  const quote = Quote.parse({
+    ...normalized,
+    providerId,
+    providerName,
+    currency: "INR",
+    allInPrice: null,
+    allInAssumptions: [],
+    failureReason:
+      basePrice === null &&
+      (extracted.status === "no_quote" || extracted.status === "unreachable")
+        ? "Provider did not give a firm price."
+        : null,
+  });
+  return quote;
+}
