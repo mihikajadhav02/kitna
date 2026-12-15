@@ -118,6 +118,12 @@ describe("answering the lab's own questions", () => {
     );
   });
 
+  it('"self-request or prescribed by a doctor?" (eval 15 Dec: the agent missed this wording)', () => {
+    expect(answerLabQuestion("Is this a self-request or has a doctor prescribed the tests?", request)).toBe(
+      "I don't have a prescription with me. What is the price without one?"
+    );
+  });
+
   it("both in one line", () => {
     expect(answerLabQuestion("Is it for an adult or a child, and do you have a prescription?", request)).toBe(
       "It's for one adult. I don't have a prescription with me. What is the price without one?"

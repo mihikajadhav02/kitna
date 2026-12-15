@@ -58,7 +58,7 @@ export function answerLabQuestion(line: string, request: string): string | null 
     const who = /\b(one|two|three|four|five|\d+)\s+(adults?|child(?:ren)?|kids?)\b/i.exec(request);
     if (who) parts.push(`It's for ${who[1].toLowerCase()} ${who[2].toLowerCase()}.`);
   }
-  if (/prescription|referral/i.test(line)) {
+  if (/prescri(?:ption|bed)|referral|self[- ]?request/i.test(line)) {
     parts.push("I don't have a prescription with me. What is the price without one?");
   }
   return parts.length > 0 ? parts.join(" ") : null;

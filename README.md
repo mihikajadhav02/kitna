@@ -81,17 +81,17 @@ Every turn is timed per stage. Open `/latency` while calls run to see p50, p95 a
 
 To measure: start the server, then `npm run latency -- http://localhost:<port> 3` runs 12 simulated calls (every persona at least once) and prints the table.
 
-Baseline, 15 Dec 2026: 12 simulated calls, 51 agent turns, on a laptop against the OpenAI API.
+15 Dec 2026, 24 simulated calls, about 98 agent turns each run, on a laptop against the OpenAI API:
 
-| Stage | p50 | p95 |
+| | Before | After |
 |---|---|---|
-| Agent thinking time | 5.34 s | 6.74 s |
-| Quote extraction | 3.42 s | 4.90 s |
-| Speech-to-text | 0.97 s | 1.79 s |
-| Next question | 1.02 s | 1.33 s |
-| Simulated lab reply (not the agent) | 3.01 s | 3.76 s |
+| Agent thinking time, p50 | 5.25 s | **1.83 s** |
+| Agent thinking time, p95 | 6.49 s | **2.76 s** |
 
-Extraction is about two thirds of the wait, and stt → extract → decide run one after another. A 5-second silence is too long for a phone call; that is the next thing to cut.
+Before, every turn ran speech-to-text → quote extraction (3.4 s) → next question, one after another.
+Now the next question is chosen straight after speech-to-text, from the last full extraction plus deterministic rules
+on the lab's newest line; extraction runs in the background (after the TwiML response on phone calls) and lands
+before the lab's next reply. Details: [eval/RESULTS.md](eval/RESULTS.md).
 
 ## Tests
 
@@ -102,6 +102,17 @@ Extraction is about two thirds of the wait, and stt → extract → decide run o
 - **Correct:** the all-in price matches the lab's real total, or no number when the lab never gave a firm price.
 - **Wrong:** a number that is not the real total. This is the failure that matters, because the table would rank by it.
 - **No number:** the agent could not confirm everything and said so. This is the safe failure.
+
+| | Before | After |
+|---|---|---|
+| Correct all-in price | 18 / 24 | **21 / 24** |
+| Wrong number shown | 3 | **0** |
+| No number | 3 | 3 |
+
+The three wrong numbers each had a cause, now each a unit test built from the lab's own words: an extra said in passing
+("home collection is 100 extra") that the model dropped; "CBC and lipid profile are 700" summed as 700 + 700; and a
+service filed as a test. The three "no number" calls are one lab that asks whether the tests were prescribed before it
+quotes; the agent now answers that, not yet re-measured. See [eval/RESULTS-before.md](eval/RESULTS-before.md) and [eval/RESULTS.md](eval/RESULTS.md).
 
 ## Code map
 

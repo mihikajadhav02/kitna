@@ -1,0 +1,1587 @@
+{
+  "date": "2026-12-15",
+  "perLab": 3,
+  "runs": [
+    {
+      "lab": "sanjeevani",
+      "priceResult": "correct",
+      "price": 750,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 12.6,
+      "quote": {
+        "providerId": "sanjeevani",
+        "providerName": "Sanjeevani Diagnostics",
+        "status": "quoted",
+        "basePrice": 750,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": 750,
+        "allInAssumptions": [],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "quoted_price",
+            "verbatim": "That will be 750 rupees, G. That's all inclusive: home collection, GST, and the digital report.",
+            "turnIndex": 1
+          },
+          {
+            "field": "inclusion_confirmation",
+            "verbatim": "Haanji, the 750 rupees covers everything, including registration and handling.",
+            "turnIndex": 3
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "healthfirst",
+      "priceResult": "correct",
+      "price": 767,
+      "fields": {
+        "right": 3,
+        "wrong": 1,
+        "unknown": 0
+      },
+      "seconds": 31.7,
+      "quote": {
+        "providerId": "healthfirst",
+        "providerName": "HealthFirst Labs",
+        "status": "quoted",
+        "basePrice": 450,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": false,
+          "gst": false,
+          "reportDelivery": false,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 150
+          },
+          {
+            "label": "physical copy courier",
+            "amount": 50
+          }
+        ],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": null
+          },
+          {
+            "test": "lipid profile",
+            "price": null
+          }
+        ],
+        "allInPrice": 767,
+        "allInAssumptions": [
+          "+ ₹150 home collection.",
+          "+ ₹50 physical copy courier.",
+          "+ 18% GST (stated as extra)."
+        ],
+        "conditions": [
+          "Home collection waived if you go above 2000 G."
+        ],
+        "turnaroundHours": null,
+        "availability": "tomorrow morning",
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "total_price",
+            "verbatim": "the cost for a CBC plus lipid profile is 450 rupees.",
+            "turnIndex": 1
+          },
+          {
+            "field": "gst",
+            "verbatim": "GST is extra at 18%.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home_collection",
+            "verbatim": "Home collection is 150 rupees extra.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report_delivery",
+            "verbatim": "Digital report delivery is free, but a physical copy courier is 50 rupees extra.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "Hanji, that's 450 only.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "shree",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 29,
+      "quote": {
+        "providerId": "shree",
+        "providerName": "Shree Pathology Lab",
+        "status": "unreachable",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": true,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0.5,
+        "sourceQuotes": [
+          {
+            "field": "package_price",
+            "verbatim": "You come to the lab, we can discuss it properly then.",
+            "turnIndex": 1
+          },
+          {
+            "field": "gst",
+            "verbatim": "All that we will see when you come to the lab. Better to discuss in person.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home_collection",
+            "verbatim": "Home collection is available, but I won't talk about pricing over the phone.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report_delivery",
+            "verbatim": "We'll discuss all that when you come to the lab. It's best to go over everything in person.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "You can ask all such questions when you visit. It's easier to go through it face-to-face.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [
+          "You mentioned the price depends on the package, does that include GST?",
+          "Is the report delivery included in the price you mentioned for the package?",
+          "You mentioned discussing the package in person, does the price cover any consumables needed for the tests?"
+        ],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "medpoint",
+      "priceResult": "no number",
+      "price": null,
+      "fields": {
+        "right": 3,
+        "wrong": 1,
+        "unknown": 0
+      },
+      "seconds": 39.8,
+      "quote": {
+        "providerId": "medpoint",
+        "providerName": "MedPoint Diagnostics",
+        "status": "partial",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": false
+        },
+        "extras": [
+          {
+            "label": "Home Collection",
+            "amount": 120
+          }
+        ],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0.5,
+        "sourceQuotes": [
+          {
+            "field": "GST Inclusion",
+            "verbatim": "GST is included in the quoted price.",
+            "turnIndex": 3
+          },
+          {
+            "field": "Home Collection",
+            "verbatim": "Home collection is not included. It is an additional 120 rupees.",
+            "turnIndex": 5
+          },
+          {
+            "field": "Report Delivery",
+            "verbatim": "Reports are provided free of charge.",
+            "turnIndex": 7
+          }
+        ],
+        "unansweredQuestions": [
+          "What is the total price for the CBC and lipid profile?"
+        ],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "citycare",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 5.9,
+      "quote": {
+        "providerId": "citycare",
+        "providerName": "City Care Lab",
+        "status": "unreachable",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": null,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "availability",
+            "verbatim": "Gee, I am only security. Office people will be back Monday morning. Please call back at 9 o'clock.",
+            "turnIndex": 1
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "apex",
+      "priceResult": "correct",
+      "price": 1050,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 22.8,
+      "quote": {
+        "providerId": "apex",
+        "providerName": "Apex Diagnostics",
+        "status": "quoted",
+        "basePrice": 950,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 100
+          }
+        ],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": 350
+          },
+          {
+            "test": "lipid profile",
+            "price": 600
+          }
+        ],
+        "allInPrice": 1050,
+        "allInAssumptions": [
+          "+ ₹100 home collection."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "CDC",
+            "verbatim": "CDC is 350, lipid profile is 600, home collection is 100 extra if required.",
+            "turnIndex": 1
+          },
+          {
+            "field": "GST",
+            "verbatim": "GST is included in those amounts.",
+            "turnIndex": 3
+          },
+          {
+            "field": "report delivery",
+            "verbatim": "The report is included in those amounts.",
+            "turnIndex": 5
+          },
+          {
+            "field": "consumables",
+            "verbatim": "Those amounts include all consumables.",
+            "turnIndex": 7
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "wellness",
+      "priceResult": "correct",
+      "price": 700,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 34.6,
+      "quote": {
+        "providerId": "wellness",
+        "providerName": "Wellness Point Labs",
+        "status": "quoted",
+        "basePrice": 700,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": null
+          },
+          {
+            "test": "lipid profile",
+            "price": null
+          }
+        ],
+        "allInPrice": 700,
+        "allInAssumptions": [],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "price",
+            "verbatim": "700 rupees",
+            "turnIndex": 1
+          },
+          {
+            "field": "GST inclusion",
+            "verbatim": "Yes, the 700 rupees includes GST",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection inclusion",
+            "verbatim": "Yes, home collection is free with that 700 rupee price",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery inclusion",
+            "verbatim": "Yes, the 700 rupees includes the report",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables inclusion",
+            "verbatim": "Yes, the 700 rupees covers everything, including consumables",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "metrolab",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 37,
+      "quote": {
+        "providerId": "metrolab",
+        "providerName": "MetroLab",
+        "status": "quoted",
+        "basePrice": 550,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "Never confirmed whether GST is included."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0.8,
+        "sourceQuotes": [
+          {
+            "field": "corporate rate",
+            "verbatim": "$550 is the corporate rate.",
+            "turnIndex": 1
+          },
+          {
+            "field": "GST",
+            "verbatim": "The rates I provided do not include GST.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection",
+            "verbatim": "Home collection may have different charges.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery",
+            "verbatim": "The $550 corporate rate covers the test but does not include report delivery.",
+            "turnIndex": 7
+          },
+          {
+            "field": "registration and handling",
+            "verbatim": "The $550 corporate rate includes the test cost but does not always cover registration and handling.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [
+          "You mentioned $550 as the corporate rate, does that include GST?",
+          "You said the corporate rate is $550, does that cover report delivery as well?"
+        ],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "sanjeevani",
+      "priceResult": "correct",
+      "price": 750,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 18.1,
+      "quote": {
+        "providerId": "sanjeevani",
+        "providerName": "Sanjeevani Diagnostics",
+        "status": "quoted",
+        "basePrice": 750,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": 750,
+        "allInAssumptions": [],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "total",
+            "verbatim": "the CBC and lipid profile together will cost 750 rupees. That's all inclusive, home collection and GST both.",
+            "turnIndex": 1
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "that includes the digital report delivery as well.",
+            "turnIndex": 3
+          },
+          {
+            "field": "consumables",
+            "verbatim": "all consumables needed for the tests are included in that $750.",
+            "turnIndex": 5
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "healthfirst",
+      "priceResult": "correct",
+      "price": 767,
+      "fields": {
+        "right": 3,
+        "wrong": 1,
+        "unknown": 0
+      },
+      "seconds": 28,
+      "quote": {
+        "providerId": "healthfirst",
+        "providerName": "HealthFirst Labs",
+        "status": "quoted",
+        "basePrice": 450,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": false,
+          "gst": false,
+          "reportDelivery": false,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 150
+          },
+          {
+            "label": "physical copy courier",
+            "amount": 50
+          }
+        ],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": null
+          },
+          {
+            "test": "lipid profile",
+            "price": null
+          }
+        ],
+        "allInPrice": 767,
+        "allInAssumptions": [
+          "+ ₹150 home collection.",
+          "+ ₹50 physical copy courier.",
+          "+ 18% GST (stated as extra)."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "basePrice",
+            "verbatim": "Hello, that will be 450 rupees.",
+            "turnIndex": 1
+          },
+          {
+            "field": "gst",
+            "verbatim": "GST is extra, 18% GST.",
+            "turnIndex": 3
+          },
+          {
+            "field": "homeCollection",
+            "verbatim": "Home collection is an extra 150 rupees, but that's waived above 2000 G.",
+            "turnIndex": 5
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "Digital reports are free, but a physical copy courier is 50 rupees.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "Hanji, 4:50 only.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "shree",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 28.5,
+      "quote": {
+        "providerId": "shree",
+        "providerName": "Shree Pathology Lab",
+        "status": "unreachable",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": null,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "GST inquiry",
+            "verbatim": "All that we will see when you come to the lab.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection inquiry",
+            "verbatim": "Home collection is available, but we will discuss the details when you come in.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery inquiry",
+            "verbatim": "You will know everything when you come to the lab. Best to discuss in person.",
+            "turnIndex": 7
+          },
+          {
+            "field": "registration and handling inquiry",
+            "verbatim": "All that we will sort out when you visit the lab. Better to talk face to face.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [
+          "You told me \"Hanji, it depends on the package. You\", does GST sit inside that?",
+          "You mentioned discussing the package at the lab, does that include home collection?",
+          "You mentioned discussing the package at the lab, will that cover report delivery as well?",
+          "You mentioned \"You will know everything when you come\", is registration and handling included in that or on top of it?"
+        ],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "medpoint",
+      "priceResult": "no number",
+      "price": null,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 47.3,
+      "quote": {
+        "providerId": "medpoint",
+        "providerName": "MedPoint Diagnostics",
+        "status": "partial",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 120
+          }
+        ],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0.5,
+        "sourceQuotes": [
+          {
+            "field": "GST",
+            "verbatim": "GST is included in the price.",
+            "turnIndex": 3
+          },
+          {
+            "field": "homeCollection",
+            "verbatim": "Home collection is not included, it costs an additional 120 rupees.",
+            "turnIndex": 4
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "the report is provided free of charge.",
+            "turnIndex": 6
+          },
+          {
+            "field": "consumables",
+            "verbatim": "The price includes all necessary consumables.",
+            "turnIndex": 8
+          }
+        ],
+        "unansweredQuestions": [
+          "Is this a self-request or has a doctor prescribed the tests?"
+        ],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "citycare",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 5.9,
+      "quote": {
+        "providerId": "citycare",
+        "providerName": "City Care Lab",
+        "status": "unreachable",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": null,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "availability",
+            "verbatim": "Gee, I am only security. Office people come Monday morning. You call Monday at 9 o'clock.",
+            "turnIndex": 1
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "apex",
+      "priceResult": "correct",
+      "price": 1050,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 26.6,
+      "quote": {
+        "providerId": "apex",
+        "providerName": "Apex Diagnostics",
+        "status": "partial",
+        "basePrice": 950,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 100
+          }
+        ],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": 350
+          },
+          {
+            "test": "lipid profile",
+            "price": 600
+          }
+        ],
+        "allInPrice": 1050,
+        "allInAssumptions": [
+          "+ ₹100 home collection."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "CBC price",
+            "verbatim": "CBC is 350",
+            "turnIndex": 1
+          },
+          {
+            "field": "lipid profile price",
+            "verbatim": "lipid profile is 600",
+            "turnIndex": 1
+          },
+          {
+            "field": "GST inclusion",
+            "verbatim": "Hanji, GST is included in those rates.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection inclusion",
+            "verbatim": "Home collection is one hundred rupees extra.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery inclusion",
+            "verbatim": "Report delivery is included in the rates.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables inclusion",
+            "verbatim": "Hanji, the prices cover all necessary consumables for the tests.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "wellness",
+      "priceResult": "correct",
+      "price": 700,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 38.8,
+      "quote": {
+        "providerId": "wellness",
+        "providerName": "Wellness Point Labs",
+        "status": "quoted",
+        "basePrice": 700,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": 700,
+        "allInAssumptions": [],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "totalPrice",
+            "verbatim": "the CBC and lipid profile together are 700 rupees",
+            "turnIndex": 1
+          },
+          {
+            "field": "includesGST",
+            "verbatim": "Yes, the 700 rupees for the CBC and lipid profile includes GST.",
+            "turnIndex": 3
+          },
+          {
+            "field": "homeCollection",
+            "verbatim": "the home collection is free",
+            "turnIndex": 5
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "includes report delivery too",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "covers all consumables used during the CBC and lipid profile tests",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "metrolab",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 39.6,
+      "quote": {
+        "providerId": "metrolab",
+        "providerName": "MetroLab",
+        "status": "partial",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0.5,
+        "sourceQuotes": [
+          {
+            "field": "corporate rate",
+            "verbatim": "$550 is the corporate rate.",
+            "turnIndex": 1
+          },
+          {
+            "field": "GST inclusion",
+            "verbatim": "The quoted rates are exclusive of GST.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection inclusion",
+            "verbatim": "The $550 corporate rate does not include home collection services.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery inclusion",
+            "verbatim": "The $550 corporate rate does not include report delivery.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables inclusion",
+            "verbatim": "The $550 corporate rate generally covers the tests but may not include all consumables.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [
+          "You quoted $550, does that price include the report delivery?",
+          "You said the corporate rate is $550, does that price cover any consumables needed for the tests?"
+        ],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "sanjeevani",
+      "priceResult": "correct",
+      "price": 750,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 14.2,
+      "quote": {
+        "providerId": "sanjeevani",
+        "providerName": "Sanjeevani Diagnostics",
+        "status": "quoted",
+        "basePrice": 750,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": 750,
+        "allInAssumptions": [],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "fullQuote",
+            "verbatim": "the CBC and lipid profile together cost 750 rupees, that's all-inclusive, home collection, GST, and a digital report.",
+            "turnIndex": 1
+          },
+          {
+            "field": "inclusionsConfirmation",
+            "verbatim": "the 750 rupees covers everything, including any consumables needed for the CBC and lipid profile.",
+            "turnIndex": 3
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "healthfirst",
+      "priceResult": "correct",
+      "price": 767,
+      "fields": {
+        "right": 3,
+        "wrong": 1,
+        "unknown": 0
+      },
+      "seconds": 29.6,
+      "quote": {
+        "providerId": "healthfirst",
+        "providerName": "HealthFirst Labs",
+        "status": "quoted",
+        "basePrice": 450,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": false,
+          "gst": false,
+          "reportDelivery": false,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 150
+          },
+          {
+            "label": "physical copy courier",
+            "amount": 50
+          }
+        ],
+        "lineItems": [],
+        "allInPrice": 767,
+        "allInAssumptions": [
+          "+ ₹150 home collection.",
+          "+ ₹50 physical copy courier.",
+          "+ 18% GST (stated as extra)."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "bundle price",
+            "verbatim": "The CBC and lipid profile bundle is just 450 rupees.",
+            "turnIndex": 1
+          },
+          {
+            "field": "GST",
+            "verbatim": "GST is extra at 18%.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection",
+            "verbatim": "home collection is 150 rupees extra, but that's waived above 2,000.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery",
+            "verbatim": "the digital report is free. A physical copy courier is ₹50 extra.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "it's just 450 only.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "shree",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 33.7,
+      "quote": {
+        "providerId": "shree",
+        "providerName": "Shree Pathology Lab",
+        "status": "unreachable",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": null,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "packageDetails",
+            "verbatim": "All that we will see when you come to the lab.",
+            "turnIndex": 3
+          },
+          {
+            "field": "homeCollection",
+            "verbatim": "Home collection is available, but I won't discuss the price on the phone. You need to come to the lab.",
+            "turnIndex": 5
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "I won't confirm that over the phone. All those details we will discuss when you visit the lab.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "The details will be discussed when you come to the lab.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [
+          "You mentioned it depends on the package; does that include GST in the price?",
+          "You told me \"All that we will see when you\", does home collection sit inside that?",
+          "Is digital report delivery included in the quoted price?",
+          "You said it depends on the package; does that price cover consumables as well?"
+        ],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "medpoint",
+      "priceResult": "no number",
+      "price": null,
+      "fields": {
+        "right": 3,
+        "wrong": 0,
+        "unknown": 1
+      },
+      "seconds": 40.8,
+      "quote": {
+        "providerId": "medpoint",
+        "providerName": "MedPoint Diagnostics",
+        "status": "no_quote",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0.5,
+        "sourceQuotes": [
+          {
+            "field": "GST",
+            "verbatim": "GST is included in the pricing.",
+            "turnIndex": 3
+          },
+          {
+            "field": "homeCollection",
+            "verbatim": "Home collection is not included, it has an additional charge.",
+            "turnIndex": 4
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "Yes, the report delivery is included.",
+            "turnIndex": 6
+          },
+          {
+            "field": "consumables",
+            "verbatim": "Yes, the pricing covers all consumables.",
+            "turnIndex": 8
+          }
+        ],
+        "unansweredQuestions": [
+          "Is this a self-request or prescribed by a doctor?",
+          "You mentioned pricing, does that cover any consumables needed for the tests?"
+        ],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "citycare",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 6.4,
+      "quote": {
+        "providerId": "citycare",
+        "providerName": "City Care Lab",
+        "status": "unreachable",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": null,
+          "gst": null,
+          "reportDelivery": null,
+          "consumables": null
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "business",
+            "verbatim": "Gee, I am only security. Office people come Monday morning. You call Monday 9 o'clock for any information.",
+            "turnIndex": 1
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": "Provider did not give a firm price."
+      }
+    },
+    {
+      "lab": "apex",
+      "priceResult": "correct",
+      "price": 1050,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 26.9,
+      "quote": {
+        "providerId": "apex",
+        "providerName": "Apex Diagnostics",
+        "status": "quoted",
+        "basePrice": 950,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": false,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [
+          {
+            "label": "home collection",
+            "amount": 100
+          }
+        ],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": 350
+          },
+          {
+            "test": "lipid profile",
+            "price": 600
+          }
+        ],
+        "allInPrice": 1050,
+        "allInAssumptions": [
+          "+ ₹100 home collection."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "CBC and lipid profile price",
+            "verbatim": "$3.50 for CBC and $600 for the lipid profile, both GST included.",
+            "turnIndex": 3
+          },
+          {
+            "field": "report delivery inclusion",
+            "verbatim": "The total of $950 covers the tests only; report delivery is typically included, but home collection is an extra $100.",
+            "turnIndex": 5
+          },
+          {
+            "field": "consumables inclusion",
+            "verbatim": "Hanji, consumables are included in the total of $950 for the test.",
+            "turnIndex": 7
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "wellness",
+      "priceResult": "correct",
+      "price": 700,
+      "fields": {
+        "right": 4,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 37.3,
+      "quote": {
+        "providerId": "wellness",
+        "providerName": "Wellness Point Labs",
+        "status": "quoted",
+        "basePrice": 700,
+        "currency": "INR",
+        "unit": "total",
+        "inclusions": {
+          "homeCollection": true,
+          "gst": true,
+          "reportDelivery": true,
+          "consumables": true
+        },
+        "extras": [],
+        "lineItems": [],
+        "allInPrice": 700,
+        "allInAssumptions": [],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 1,
+        "sourceQuotes": [
+          {
+            "field": "price",
+            "verbatim": "Haanji, the CBC and lipid profile together are 700 rupees",
+            "turnIndex": 1
+          },
+          {
+            "field": "gst",
+            "verbatim": "Yes, gee, the 700 rupees includes GST",
+            "turnIndex": 2
+          },
+          {
+            "field": "homeCollection",
+            "verbatim": "Absolutely. Home collection is free, and the 700 rupees includes that",
+            "turnIndex": 5
+          },
+          {
+            "field": "reportDelivery",
+            "verbatim": "Yes, the 700 rupees includes report delivery as well",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "Yes, G, the 700 rupees covers all consumables needed for the tests",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [],
+        "failureReason": null
+      }
+    },
+    {
+      "lab": "metrolab",
+      "priceResult": "correct",
+      "price": null,
+      "fields": {
+        "right": 0,
+        "wrong": 0,
+        "unknown": 0
+      },
+      "seconds": 38.8,
+      "quote": {
+        "providerId": "metrolab",
+        "providerName": "MetroLab",
+        "status": "no_quote",
+        "basePrice": null,
+        "currency": "INR",
+        "unit": null,
+        "inclusions": {
+          "homeCollection": false,
+          "gst": null,
+          "reportDelivery": true,
+          "consumables": false
+        },
+        "extras": [],
+        "lineItems": [
+          {
+            "test": "CBC",
+            "price": null
+          },
+          {
+            "test": "lipid profile",
+            "price": null
+          }
+        ],
+        "allInPrice": null,
+        "allInAssumptions": [
+          "No base price was quoted."
+        ],
+        "conditions": [],
+        "turnaroundHours": null,
+        "availability": null,
+        "confidence": 0,
+        "sourceQuotes": [
+          {
+            "field": "corporate rate",
+            "verbatim": "$5.50 is the corporate rate.",
+            "turnIndex": 1
+          },
+          {
+            "field": "corporate rate GST",
+            "verbatim": "The price of $550 does not include GST.",
+            "turnIndex": 3
+          },
+          {
+            "field": "home collection",
+            "verbatim": "Home collection may incur additional charges, even for the corporate rate.",
+            "turnIndex": 5
+          },
+          {
+            "field": "report delivery",
+            "verbatim": "Report delivery may vary based on your chosen service.",
+            "turnIndex": 7
+          },
+          {
+            "field": "consumables",
+            "verbatim": "the corporate rate of $550 generally covers test costs, but extra charges for consumables may apply.",
+            "turnIndex": 9
+          }
+        ],
+        "unansweredQuestions": [
+          "You mentioned $5.50 for corporate, does that price include GST?"
+        ],
+        "failureReason": "Provider did not give a firm price."
+      }
+    }
+  ],
+  "latency": {
+    "calls": 24,
+    "stages": [
+      {
+        "mode": "simulated",
+        "stage": "lab_reply",
+        "n": 98,
+        "p50": 3169,
+        "p95": 4283,
+        "max": 5934
+      },
+      {
+        "mode": "simulated",
+        "stage": "stt",
+        "n": 98,
+        "p50": 846,
+        "p95": 1650,
+        "max": 3214
+      },
+      {
+        "mode": "simulated",
+        "stage": "extract",
+        "n": 98,
+        "p50": 3342,
+        "p95": 4978,
+        "max": 6435
+      },
+      {
+        "mode": "simulated",
+        "stage": "decide",
+        "n": 95,
+        "p50": 960,
+        "p95": 1249,
+        "max": 1359
+      },
+      {
+        "mode": "simulated",
+        "stage": "agent_think",
+        "n": 98,
+        "p50": 1828,
+        "p95": 2757,
+        "max": 4248
+      }
+    ]
+  }
+}
